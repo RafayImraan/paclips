@@ -5,6 +5,7 @@ import { CampaignCard, type CampaignCardData } from "@/components/campaigns/Camp
 import { campaignHref, CampaignFilters, type CampaignFilterValues } from "@/components/campaigns/CampaignFilters";
 import { localCampaignReferencePreview } from "@/content/local-campaign-reference-preview";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
+import { creatorToolPartners, externalOpportunities } from "@/content/partner-opportunities";
 import { campaignPoolCents } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
@@ -223,6 +224,81 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
               </div>
             </div>
           )}
+        </div>
+      </section>
+
+      {/* TRANSPARENT EXTERNAL PARTNER OPPORTUNITIES (Daily Clipper Traffic Magnet) */}
+      <section className="ed-section ed-section-bordered" id="global-opportunities">
+        <div className="ed-wrap">
+          <div className="ed-section-bar">
+            <div>
+              <span className="ed-label">EXTERNAL PARTNER BOARD · USD POOLS</span>
+              <h2>
+                Global clipping drops <span className="serif-italic" style={{ color: "var(--cobalt)" }}>outside PACLIPS.</span>
+              </h2>
+            </div>
+            <p style={{ maxWidth: "42ch", fontSize: 13.5, color: "var(--ink-muted)" }}>
+              Curated third-party clipping boards for daily opportunities. External listings open on the partner platform—rules, QA, and payouts are managed directly by each partner, not PACLIPS.
+            </p>
+          </div>
+
+          <div className="ed-partner-grid">
+            {externalOpportunities.map((item) => (
+              <article className="ed-partner-card" key={item.id}>
+                <div className="ed-partner-top">
+                  <span className="ed-partner-tag">EXTERNAL · {item.type}</span>
+                  <span className="mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>{item.checkedDate}</span>
+                </div>
+                <span className="ed-partner-source">{item.platformName}</span>
+                <h3>{item.title}</h3>
+                <p className="ed-partner-note">{item.audienceNote}</p>
+                <div className="ed-partner-ledger">
+                  <div>
+                    <small>Listed rate</small>
+                    <strong className="mono">{item.rateLabel}</strong>
+                  </div>
+                  <div>
+                    <small>Pool / Cap</small>
+                    <strong className="mono">{item.budgetLabel}</strong>
+                  </div>
+                </div>
+                <div className="ed-partner-foot">
+                  <span className="mono">{item.platforms.join(" · ")}</span>
+                  <a
+                    href={item.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="ed-text-link"
+                  >
+                    Visit partner ↗
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {/* Monetizable Editor Toolkit */}
+          <div className="ed-tools-strip">
+            <div>
+              <span className="ed-label">CREATOR EDITING STACK</span>
+              <h3 style={{ marginTop: 6, fontSize: 22, fontWeight: 900 }}>Tools Pakistani clippers ship faster with.</h3>
+            </div>
+            <div className="ed-tools-row">
+              {creatorToolPartners.map((tool) => (
+                <a
+                  key={tool.id}
+                  href={tool.partnerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="ed-tool-tile"
+                >
+                  <span className="mono">{tool.category}</span>
+                  <strong>{tool.name} ↗</strong>
+                  <p>{tool.summary}</p>
+                </a>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
     </main>
