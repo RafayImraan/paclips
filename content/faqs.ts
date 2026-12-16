@@ -1,7 +1,7 @@
 export const faqs = [
   ["What is PACLIPS?", "PACLIPS connects brands with creators who make and share short-form videos through campaigns. Creators can take part in campaigns and earn through eligible views, while brands gain wider social distribution."],
   ["Which platforms does PACLIPS support?", "PACLIPS currently supports Instagram, TikTok and YouTube. Check each campaign brief to see which platform or platforms are included."],
-  ["Where do I post my clips?", "You publish clips on your own social media account. PACLIPS provides the campaign posting instructions and OTP where required. After posting, submit your video URL through the PACLIPS website."],
+  ["Where do I post my clips?", "You publish clips directly on your own social media account. For private briefs, PACLIPS sends a one-time email code (OTP) to unlock campaign posting instructions — we never ask for your social media passwords or account login. After posting, simply submit your public video URL on PACLIPS."],
   ["How do I start as a creator?", "Create your PACLIPS account, browse active campaigns and choose one that suits you. Read the campaign brief before creating and posting your clip."],
   ["How do I qualify for a campaign prize pool?", "Your submitted clip must follow the campaign brief and content guidelines, be approved by PACLIPS QA and reach at least 20,000 eligible views."],
   ["How are creator earnings calculated?", "Each campaign has a prize pool. Once the campaign ends, the pool is distributed among qualifying creators based on the eligible views achieved by their approved clips."],

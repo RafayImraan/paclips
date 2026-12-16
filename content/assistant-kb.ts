@@ -227,8 +227,8 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
     summary:
       "Some campaigns require verified account ownership, a one-time posting OTP, or a pre-approval video draft upload before you publish publicly.",
     bullets: [
-      "Social Verification: Link your IG/TikTok/YT handle in /dashboard and place the short verification code in your bio for admin check.",
-      "Posting OTP: Request a 6-digit code in your workspace to unlock private posting instructions when required by a brief.",
+      "Social Verification: Link your IG/TikTok/YT handle in /dashboard and place the short verification code in your bio for admin check — PACLIPS never asks for your social passwords or login.",
+      "Posting OTP (Email Code Only): For private briefs, PACLIPS emails you a 6-digit code to unlock brief posting instructions in your workspace. It never touches your TikTok, Instagram, or YouTube account.",
       "Draft Pre-Approval: Upload an MP4, WebM, MOV, or MKV draft (up to 25 MB) directly in /dashboard and wait for QA sign-off before posting live.",
     ],
     cta: { kind: "link", label: "Go to creator workspace", href: "/dashboard" },

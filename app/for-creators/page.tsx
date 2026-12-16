@@ -75,7 +75,7 @@ export default function ForCreatorsPage() {
             </div>
             <div className="ed-index-row">
               <span className="ed-index-num">02</span>
-              <div><h3>Publish on your own account</h3><p>Cut in your own pacing, follow any OTP or disclosure note, publish natively, and submit the post URL.</p></div>
+              <div><h3>Publish on your own account</h3><p>Cut in your own pacing, follow the brief rules and any email-unlocked posting notes, publish natively, and submit your public post URL — PACLIPS never asks for social passwords.</p></div>
             </div>
             <div className="ed-index-row">
               <span className="ed-index-num">03</span>

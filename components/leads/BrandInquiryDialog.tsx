@@ -87,13 +87,10 @@ export function BrandInquiryDialog() {
             <label className="inquiry-wide"><span>Brief idea <i>*</i></span><textarea name="message" required minLength={10} maxLength={2000} rows={3} placeholder="What do you want creators to clip or film? (e.g. podcast highlights, product reels, app launch)" /></label>
           </div>
           <details className="inquiry-optional-details">
-            <summary>Add optional details (WhatsApp, platforms, website)</summary>
+            <summary>Add WhatsApp or website (optional)</summary>
             <div className="inquiry-field-grid" style={{ marginTop: 12 }}>
               <label><span>WhatsApp / Phone</span><input name="phone" type="tel" maxLength={40} autoComplete="tel" placeholder="+92 300 0000000" /></label>
-              <label><span>Platforms</span><select name="platforms" defaultValue=""><option value="">Choose a platform</option><option value="ALL">Instagram, TikTok &amp; YouTube</option><option value="INSTAGRAM">Instagram Reels</option><option value="TIKTOK">TikTok</option><option value="YOUTUBE">YouTube Shorts</option></select></label>
-              <label><span>Industry</span><input name="industry" maxLength={120} placeholder="e.g. D2C, food, tech, podcast" /></label>
               <label><span>Website <small>https://</small></span><input name="website" type="url" maxLength={500} placeholder="https://yourbrand.com" /></label>
-              <label className="inquiry-wide"><span>Target audience &amp; objective</span><input name="goals" maxLength={700} placeholder="Who should see this campaign?" /></label>
             </div>
           </details>
           <div className="inquiry-honeypot" aria-hidden="true" data-nosnippet="">
