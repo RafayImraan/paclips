@@ -17,6 +17,38 @@ function shortPlatform(platform: string) {
   return "TT";
 }
 
+function resolveExternalImage(item: ExternalOpportunity): string {
+  const text = `${item.title} ${item.brand} ${item.audienceNote} ${item.type}`.toLowerCase();
+  if (item.type === "MUSIC" || /music|sound|remix|tour|song|holiday/.test(text)) {
+    return "/images/campaigns/niche-music-stage.jpg";
+  }
+  if (/f1|mma|fighting|pfl|sports|football|aston martin/.test(text)) {
+    return "/images/campaigns/niche-sports-f1.jpg";
+  }
+  if (/game|gaming|roblox|fortnite|gta|dune|sega|marathon|sandbox|cs2|fighting|bastards/.test(text)) {
+    return "/images/campaigns/niche-gaming.jpg";
+  }
+  if (/podcast|gurudev|serhant|bilf|founders|interview|table/.test(text)) {
+    return "/images/campaigns/campus-drivers.jpg";
+  }
+  if (/ai|agent|tech|samsung|galaxy|openclips|plug|code|software/.test(text)) {
+    return "/images/campaigns/niche-ai-tech.jpg";
+  }
+  if (/beauty|ulta|skin|millie|birthday|eyewear|gentle monster|fashion/.test(text)) {
+    return "/images/campaigns/noor-botanicals.jpg";
+  }
+  if (/trad|finance|stock|crypto|rwa|tjr|sgnl|cove|toto/.test(text)) {
+    return "/images/campaigns/finpay-wallet.jpg";
+  }
+  if (/stunt|challenge|run|mrbeast|vyro/.test(text)) {
+    return "/images/campaigns/velocity-run.jpg";
+  }
+  if (/retail|mr\. pa|vinyl|mini brand/.test(text)) {
+    return "/images/campaigns/pulse-audio.jpg";
+  }
+  return "/images/campaigns/karachi-roast.jpg";
+}
+
 export function CampaignBoardHub({
   campaigns,
   totalPaclips,
@@ -247,36 +279,57 @@ export function CampaignBoardHub({
             view === "grid" ? (
               <div className="ed-partner-grid">
                 {visibleExternal.map((item) => (
-                  <article className="ed-partner-card" key={item.id}>
-                    <div className="ed-partner-top">
-                      <span className="ed-partner-tag">EXTERNAL · {item.type}</span>
-                      <span className="mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
-                        {item.checkedDate}
+                  <article className="ed-partner-card has-photo" key={item.id}>
+                    <a
+                      href={item.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="ed-partner-photo"
+                      aria-label={`Open ${item.title} on ${item.platformName}`}
+                    >
+                      <img src={resolveExternalImage(item)} alt={`${item.title} visual`} loading="lazy" />
+                      <span className={`ed-photo-stamp${item.type === "CLIPPING" ? " is-clipping" : ""}`}>
+                        EXTERNAL · {item.type}
                       </span>
-                    </div>
-                    <span className="ed-partner-source">{item.platformName}</span>
-                    <h3>{item.title}</h3>
-                    <p className="ed-partner-note">{item.audienceNote}</p>
-                    <div className="ed-partner-ledger">
-                      <div>
-                        <small>Listed rate</small>
-                        <strong className="mono">{item.rateLabel}</strong>
+                      <span className="ed-photo-ribbon" aria-hidden="true">
+                        <span>{item.rateLabel}</span>
+                        <span>VISIT PARTNER ↗</span>
+                      </span>
+                    </a>
+                    <div className="ed-partner-body">
+                      <div className="ed-partner-top">
+                        <span className="ed-partner-source">{item.platformName}</span>
+                        <span className="mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+                          {item.checkedDate}
+                        </span>
                       </div>
-                      <div>
-                        <small>Pool / Cap</small>
-                        <strong className="mono">{item.budgetLabel}</strong>
+                      <h3>
+                        <a href={item.externalUrl} target="_blank" rel="noopener noreferrer nofollow">
+                          {item.title}
+                        </a>
+                      </h3>
+                      <p className="ed-partner-note">{item.audienceNote}</p>
+                      <div className="ed-partner-ledger">
+                        <div>
+                          <small>Listed rate</small>
+                          <strong className="mono">{item.rateLabel}</strong>
+                        </div>
+                        <div>
+                          <small>Pool / Cap</small>
+                          <strong className="mono">{item.budgetLabel}</strong>
+                        </div>
                       </div>
-                    </div>
-                    <div className="ed-partner-foot">
-                      <span className="mono">{item.platforms.join(" · ")}</span>
-                      <a
-                        href={item.externalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="ed-text-link"
-                      >
-                        Visit partner ↗
-                      </a>
+                      <div className="ed-partner-foot">
+                        <span className="mono">{item.platforms.join(" · ")}</span>
+                        <a
+                          href={item.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow"
+                          className="ed-text-link"
+                        >
+                          Visit partner ↗
+                        </a>
+                      </div>
                     </div>
                   </article>
                 ))}
