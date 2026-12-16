@@ -6,7 +6,7 @@ import { CampaignBoardHub } from "@/components/campaigns/CampaignBoardHub";
 import { campaignHref, CampaignFilters, type CampaignFilterValues } from "@/components/campaigns/CampaignFilters";
 import { localCampaignReferencePreview } from "@/content/local-campaign-reference-preview";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
-import { creatorToolPartners, externalOpportunities } from "@/content/partner-opportunities";
+import { externalOpportunities } from "@/content/partner-opportunities";
 import { campaignPoolCents } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
@@ -204,7 +204,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             <h1>
               Active <span className="serif-italic" style={{ color: "var(--cobalt)" }}>briefs.</span>
             </h1>
-            <p>Switch cleanly between 0%-fee PACLIPS PKR pools, paginated global USD drops, and creator editing tools.</p>
+            <p>Switch cleanly between 0%-fee PACLIPS PKR pools and paginated global USD clipping drops.</p>
           </div>
           <div className="ed-aside-rule">
             <span className="ed-label">OPPORTUNITIES LIVE</span>
@@ -230,7 +230,6 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             paginationSlot={paginationNode}
             emptySlot={emptyNode}
             externalDrops={externalOpportunities}
-            tools={creatorToolPartners}
           />
         </div>
       </section>

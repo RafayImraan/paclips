@@ -4,11 +4,11 @@ import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, LayoutGrid, List, Search } from "lucide-react";
 import { CampaignCard, type CampaignCardData } from "@/components/campaigns/CampaignCard";
-import type { CreatorToolPartner, ExternalOpportunity } from "@/content/partner-opportunities";
+import type { ExternalOpportunity } from "@/content/partner-opportunities";
 import { campaignPoolCents } from "@/lib/campaign-economics";
 import { formatPkr } from "@/lib/money";
 
-type BoardTab = "paclips" | "global" | "toolkit";
+type BoardTab = "paclips" | "global";
 type ViewMode = "grid" | "list";
 
 function shortPlatform(platform: string) {
@@ -27,7 +27,6 @@ export function CampaignBoardHub({
   paginationSlot,
   emptySlot,
   externalDrops,
-  tools,
 }: {
   campaigns: CampaignCardData[];
   totalPaclips: number;
@@ -38,12 +37,10 @@ export function CampaignBoardHub({
   paginationSlot: ReactNode;
   emptySlot: ReactNode;
   externalDrops: readonly ExternalOpportunity[];
-  tools: readonly CreatorToolPartner[];
 }) {
   const [tab, setTab] = useState<BoardTab>("paclips");
   const [view, setView] = useState<ViewMode>("grid");
 
-  // Global Drops local search, platform filter & pagination (scales to 1,000+ drops with zero scroll bloat)
   const [extQuery, setExtQuery] = useState("");
   const [extPlatform, setExtPlatform] = useState<"ALL" | "TT" | "IG" | "YT">("ALL");
   const [extPage, setExtPage] = useState(1);
@@ -69,7 +66,7 @@ export function CampaignBoardHub({
 
   return (
     <div>
-      {/* Top Board Switcher + View Mode Toggle */}
+      {/* Top 2-Tab Board Switcher + Cards/Compact View Toggle */}
       <div className="ed-hub-bar">
         <div className="ed-hub-tabs" role="tablist" aria-label="Campaign boards">
           <button
@@ -79,7 +76,7 @@ export function CampaignBoardHub({
             className={`ed-hub-tab${tab === "paclips" ? " is-active" : ""}`}
             onClick={() => setTab("paclips")}
           >
-            <span>PACLIPS Pools</span>
+            <span>PACLIPS Pools (0% Fee)</span>
             <em className="mono">{totalPaclips}</em>
           </button>
           <button
@@ -92,42 +89,30 @@ export function CampaignBoardHub({
             <span>Global Drops (USD)</span>
             <em className="mono">{externalDrops.length}</em>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "toolkit"}
-            className={`ed-hub-tab${tab === "toolkit" ? " is-active" : ""}`}
-            onClick={() => setTab("toolkit")}
-          >
-            <span>Creator Toolkit</span>
-            <em className="mono">{tools.length}</em>
-          </button>
         </div>
 
-        {tab !== "toolkit" && (
-          <div className="ed-view-toggle" role="group" aria-label="Switch layout density">
-            <button
-              type="button"
-              className={view === "grid" ? "is-active" : ""}
-              onClick={() => setView("grid")}
-              aria-pressed={view === "grid"}
-              title="Visual card grid"
-            >
-              <LayoutGrid size={14} aria-hidden="true" />
-              <span>Cards</span>
-            </button>
-            <button
-              type="button"
-              className={view === "list" ? "is-active" : ""}
-              onClick={() => setView("list")}
-              aria-pressed={view === "list"}
-              title="Compact high-density list"
-            >
-              <List size={14} aria-hidden="true" />
-              <span>Compact</span>
-            </button>
-          </div>
-        )}
+        <div className="ed-view-toggle" role="group" aria-label="Switch layout density">
+          <button
+            type="button"
+            className={view === "grid" ? "is-active" : ""}
+            onClick={() => setView("grid")}
+            aria-pressed={view === "grid"}
+            title="Visual card grid"
+          >
+            <LayoutGrid size={14} aria-hidden="true" />
+            <span>Cards</span>
+          </button>
+          <button
+            type="button"
+            className={view === "list" ? "is-active" : ""}
+            onClick={() => setView("list")}
+            aria-pressed={view === "list"}
+            title="Compact high-density list"
+          >
+            <List size={14} aria-hidden="true" />
+            <span>Compact</span>
+          </button>
+        </div>
       </div>
 
       {/* TAB 1: PACLIPS DIRECT 0%-FEE POOLS */}
@@ -382,39 +367,6 @@ export function CampaignBoardHub({
               </button>
             </nav>
           )}
-        </div>
-      )}
-
-      {/* TAB 3: CREATOR EDITING TOOLKIT */}
-      {tab === "toolkit" && (
-        <div style={{ paddingTop: 12 }}>
-          <div style={{ marginBottom: 24 }}>
-            <span className="ed-label">CREATOR EDITING STACK</span>
-            <h2 style={{ marginTop: 8, fontSize: "clamp(26px, 3.2vw, 38px)", fontWeight: 900 }}>
-              Tools Pakistani clippers ship faster with.
-            </h2>
-            <p style={{ marginTop: 8, color: "var(--ink-2)", maxWidth: "56ch" }}>
-              Vetted short-form tools for auto-clipping long podcasts, animated 9:16 captions, and clean studio voiceovers.
-            </p>
-          </div>
-          <div className="ed-tools-row">
-            {tools.map((tool) => (
-              <a
-                key={tool.id}
-                href={tool.partnerUrl}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className="ed-tool-tile"
-              >
-                <span className="mono">{tool.category}</span>
-                <strong>{tool.name} ↗</strong>
-                <p>{tool.summary}</p>
-                <small className="mono" style={{ marginTop: "auto", paddingTop: 10, color: "var(--ink-muted)" }}>
-                  {tool.perk}
-                </small>
-              </a>
-            ))}
-          </div>
         </div>
       )}
     </div>
