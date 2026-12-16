@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowUpRight, Check, ShieldCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { computeCreatorTier } from "@/lib/creator-tier";
 import { eligibleViews } from "@/server/campaigns/economics";
+import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     return {
       title: `${display} — Verified Creator`,
       description: `Verified PACLIPS creator portfolio, QA approval rate, and eligible short-form views for ${display}.`,
+      alternates: { canonical: `/u/${id}` },
     };
   } catch {
     return { title: "Creator profile" };
@@ -118,9 +120,26 @@ export default async function CreatorProfilePage({ params }: { params: Promise<{
   });
 
   const displayName = user.name?.trim() || "PACLIPS Creator";
+  const profileJsonLd = [
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: displayName, path: `/u/${user.id}` },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "ProfilePage",
+      url: absoluteUrl(`/u/${user.id}`),
+      mainEntity: {
+        "@type": "Person",
+        name: displayName,
+        description: user.creatorProfile?.bio || `Verified ${tier.label} on PACLIPS with ${totalEligibleViews.toLocaleString()} verified eligible views.`,
+      },
+    },
+  ];
 
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(profileJsonLd) }} />
       <section className="ed-obsidian-band" style={{ paddingBlock: "clamp(40px, 5.5vw, 72px)" }}>
         <div className="ed-wrap">
           <Link href="/campaigns" className="ed-label" style={{ color: "rgba(255,255,255,0.65)", display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 22 }}>

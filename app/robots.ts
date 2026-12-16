@@ -1,12 +1,30 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://paclips.example.com";
-
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", allow: ["/", "/campaigns", "/for-creators", "/for-brands"], disallow: ["/admin", "/dashboard", "/brand", "/api/", "/login", "/register", "/signup"] }],
-    sitemap: new URL("/sitemap.xml", baseUrl).toString(),
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: [
+          "/admin",
+          "/admin/",
+          "/dashboard",
+          "/dashboard/",
+          "/brand",
+          "/brand/",
+          "/api/",
+          "/login",
+          "/signup",
+          "/register",
+          "/*?preview=",
+        ],
+      },
+    ],
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

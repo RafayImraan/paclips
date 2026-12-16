@@ -1,16 +1,34 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { siteConfig } from "@/content/site.config";
+import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const metadata = {
-  title: "For creators",
-  description: "Find clipping campaigns, post on your own social account, and earn from eligible views on PACLIPS.",
+  title: "For Creators — Earn PKR Editing Clips & UGC (0% Fee)",
+  description:
+    "Join paid clipping and UGC campaigns in Pakistan on PACLIPS. Keep 100% of your PKR prize pool share (0% creator fee) across Instagram Reels, TikTok & YouTube Shorts.",
   alternates: { canonical: "/for-creators" },
 };
 
 export default function ForCreatorsPage() {
+  const jsonLd = [
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: "For Creators", path: "/for-creators" },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: "PACLIPS Paid Creator Campaigns",
+      provider: { "@type": "Organization", name: "PACLIPS", url: absoluteUrl("/") },
+      areaServed: "Pakistan",
+      description: "Paid short-form clipping and UGC campaigns for Pakistani creators with 0% creator fee and JazzCash/Bank payouts.",
+    },
+  ];
+
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <section className="ed-page-header">
         <div className="ed-wrap ed-page-header-grid">
           <div>

@@ -12,6 +12,7 @@ import { StickyCta } from "@/components/public/StickyCta";
 import { ShareBriefButton } from "@/components/campaigns/ShareBriefButton";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
 import { constantTimeEqual } from "@/server/security/guards";
+import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -71,10 +72,33 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const db = await fetchDbCampaign(slug);
   if (db && (db.status === "ACTIVE" || db.status === "COMPLETED")) {
     if (db.accessType === "PRIVATE") return { title: "Private campaign", robots: { index: false, follow: false } };
-    return { title: db.title, description: `${db.brand.name} — ${db.brief.slice(0, 140)}`, alternates: { canonical: `/campaigns/${slug}` } };
+    const cover = resolveDetailCover(db.thumbnail, slug);
+    const ogImg = cover.startsWith("https://") ? cover : absoluteUrl(cover);
+    const description = `${db.brand.name} paid ${db.type.toLowerCase()} campaign (${formatPkr(campaignPoolCents(db))} prize pool, 0% creator fee). ${db.brief.slice(0, 120)}`;
+    return {
+      title: `${db.title} — ${formatPkr(campaignPoolCents(db))} Pool`,
+      description,
+      alternates: { canonical: `/campaigns/${slug}` },
+      openGraph: {
+        title: `${db.title} — PACLIPS`,
+        description,
+        url: absoluteUrl(`/campaigns/${slug}`),
+        type: "article",
+        images: [{ url: ogImg, alt: db.title }],
+      },
+      twitter: { card: "summary_large_image", title: db.title, description, images: [ogImg] },
+    };
   }
   const fallback = showcaseCampaigns.find((c) => c.slug === slug);
-  if (fallback) return { title: fallback.title, description: `${fallback.brand.name} — ${fallback.brief.slice(0, 140)}` };
+  if (fallback) {
+    const ogImg = absoluteUrl(resolveDetailCover(fallback.thumbnail, slug));
+    return {
+      title: fallback.title,
+      description: `${fallback.brand.name} — ${fallback.brief.slice(0, 140)}`,
+      alternates: { canonical: `/campaigns/${slug}` },
+      openGraph: { title: fallback.title, images: [{ url: ogImg, alt: fallback.title }] },
+    };
+  }
   return { title: "Campaign not found", robots: { index: false, follow: false } };
 }
 
@@ -155,8 +179,37 @@ export default async function CampaignDetailPage({
     ["When do payouts settle?", "After the campaign closes and final view & QA checks complete."],
   ] as const;
 
+  const detailJsonLd = [
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: "Campaigns", path: "/campaigns" },
+      { name: title, path: `/campaigns/${slug}` },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "Offer",
+      name: title,
+      description: brief,
+      url: absoluteUrl(`/campaigns/${slug}`),
+      priceCurrency: "PKR",
+      price: (poolCents / 100).toFixed(0),
+      availability: "https://schema.org/InStock",
+      seller: { "@type": "Organization", name: brandName },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: detailFaqs.map(([q, a]) => ({
+        "@type": "Question",
+        name: q,
+        acceptedAnswer: { "@type": "Answer", text: a },
+      })),
+    },
+  ];
+
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(detailJsonLd) }} />
       <section className="ed-detail-hero">
         <div className="ed-wrap">
           <Link href="/campaigns" className="ed-label" style={{ color: "rgba(255,255,255,0.65)", display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 20 }}>

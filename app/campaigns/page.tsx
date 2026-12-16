@@ -7,16 +7,26 @@ import { localCampaignReferencePreview } from "@/content/local-campaign-referenc
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
 import { campaignPoolCents } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
+import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 import type { Platform } from "@/generated/prisma/enums";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Campaigns",
-  description: "Browse active clipping and UGC campaigns for creators on PACLIPS.",
-  alternates: { canonical: "/campaigns" },
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const params = await searchParams;
+  const hasFilters = Object.entries(params).some(([key, val]) => {
+    const v = Array.isArray(val) ? val[0] : val;
+    return Boolean(v && !(key === "page" && v === "1") && !(key === "type" && v === "ALL"));
+  });
+  return {
+    title: "Active Clipping & UGC Campaigns in Pakistan",
+    description:
+      "Browse open paid short-form clipping and UGC brand briefs on PACLIPS. 0% creator fee, PKR 20K–80K prize pools, and 28–48h human QA across Instagram, TikTok, and YouTube.",
+    alternates: { canonical: "/campaigns" },
+    ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 const PAGE_SIZE = 9;
 const publicCampaignScope = {
@@ -133,9 +143,32 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   }
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const boardJsonLd = [
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: "Campaigns", path: "/campaigns" },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "Active PACLIPS Campaigns",
+      url: absoluteUrl("/campaigns"),
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: campaigns.length,
+        itemListElement: campaigns.map((c, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: c.title,
+          url: absoluteUrl(`/campaigns/${c.slug}`),
+        })),
+      },
+    },
+  ];
 
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(boardJsonLd) }} />
       <section className="ed-page-header">
         <div className="ed-wrap ed-page-header-grid">
           <div>

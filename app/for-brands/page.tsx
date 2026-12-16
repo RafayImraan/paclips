@@ -1,16 +1,34 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { BrandInquiryTrigger } from "@/components/leads/BrandInquiryDialog";
+import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const metadata = {
-  title: "For brands",
-  description: "Consumer-market distribution through creator-led campaigns across Instagram, TikTok and YouTube.",
+  title: "For Brands — Creator-Led Short-Form Distribution in Pakistan",
+  description:
+    "Launch high-volume short-form Reels, TikTok, and YouTube Shorts campaigns with vetted Pakistani creators. Human QA moderation, Do/Don't brand safety, and verified view reporting.",
   alternates: { canonical: "/for-brands" },
 };
 
 export default function ForBrandsPage() {
+  const jsonLd = [
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: "For Brands", path: "/for-brands" },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: "PACLIPS Creator-Led Brand Distribution",
+      provider: { "@type": "Organization", name: "PACLIPS", url: absoluteUrl("/") },
+      areaServed: "Pakistan",
+      description: "Coordinated short-form clipping and UGC distribution across Instagram Reels, TikTok, and YouTube Shorts for Pakistani brands.",
+    },
+  ];
+
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <section className="ed-obsidian-band" style={{ paddingBlock: "clamp(48px, 6.5vw, 88px)" }}>
         <div className="ed-wrap ed-page-header-grid">
           <div>

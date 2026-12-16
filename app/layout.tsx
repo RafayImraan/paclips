@@ -8,6 +8,7 @@ import { BrandInquiryDialog, BrandInquiryTrigger } from "@/components/leads/Bran
 import { MotionEngine } from "@/components/public/MotionEngine";
 import { PageTransition } from "@/components/PageTransition";
 import { siteConfig } from "@/content/site.config";
+import { SITE_URL, organizationJsonLd, safeJsonLd, websiteJsonLd } from "@/lib/seo";
 import "./paclips-editorial.css";
 
 const redHatDisplay = Red_Hat_Display({
@@ -39,17 +40,60 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://paclips.com"),
-  title: { default: "PACLIPS — Paid creator campaigns", template: "%s — PACLIPS" },
-  description: siteConfig.description,
-  openGraph: {
-    title: "PACLIPS — Paid creator campaigns",
-    description: siteConfig.description,
-    siteName: siteConfig.name,
-    type: "website",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "PACLIPS paid creator campaigns" }],
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "PACLIPS — Paid Short-Form Clipping & UGC Campaigns in Pakistan",
+    template: "%s — PACLIPS",
   },
-  twitter: { card: "summary_large_image", images: ["/opengraph-image"] },
+  description:
+    "Earn PKR from paid short-form clipping and UGC campaigns across Instagram Reels, TikTok, and YouTube Shorts. 0% creator fee, 28–48h human QA, and transparent prize pools.",
+  applicationName: "PACLIPS",
+  keywords: [
+    "PACLIPS",
+    "paid clipping campaigns Pakistan",
+    "UGC marketplace Pakistan",
+    "earn money editing reels Pakistan",
+    "TikTok clipping Pakistan",
+    "YouTube Shorts monetization Pakistan",
+    "creator-led marketing Pakistan",
+    "short-form video distribution",
+    "JazzCash creator payouts",
+  ],
+  authors: [{ name: "PACLIPS", url: SITE_URL }],
+  creator: "PACLIPS",
+  publisher: "PACLIPS",
+  category: "Creator Economy & Marketing",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+    : {}),
+  openGraph: {
+    title: "PACLIPS — Clip It. Post It. Get Paid.",
+    description:
+      "Paid short-form brand briefs for Pakistani editors and creators. 0% creator fee, 20,000+ view PKR prize pools, and human QA in 28–48h.",
+    url: SITE_URL,
+    siteName: siteConfig.name,
+    locale: "en_PK",
+    type: "website",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "PACLIPS — Paid short-form creator campaigns" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PACLIPS — Clip It. Post It. Get Paid.",
+    description:
+      "Paid short-form clipping & UGC campaigns in Pakistan across Instagram Reels, TikTok & YouTube Shorts. 0% creator fee.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export const viewport: Viewport = {
@@ -66,6 +110,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       className={`${redHatDisplay.variable} ${instrumentSerif.variable} ${commissioner.variable} ${jetbrainsMono.variable}`}
     >
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: safeJsonLd([organizationJsonLd(), websiteJsonLd()]),
+          }}
+        />
         <a className="skip-link" href="#main-content">
           Skip to main content
         </a>

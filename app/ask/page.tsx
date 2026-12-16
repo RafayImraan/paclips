@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { AskStudio } from "@/components/public/AskStudio";
 import type { CampaignCardData } from "@/components/campaigns/CampaignCard";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
+import { ASSISTANT_KB } from "@/content/assistant-kb";
 import { prisma } from "@/lib/prisma";
+import { breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +39,28 @@ async function getLiveCampaigns(): Promise<CampaignCardData[]> {
 
 export default async function AskPage() {
   const campaigns = await getLiveCampaigns();
+  const askJsonLd = [
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: "Ask PACLIPS", path: "/ask" },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: ASSISTANT_KB.map((entry) => ({
+        "@type": "Question",
+        name: entry.title,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: `${entry.summary} ${entry.bullets.join(" ")}`,
+        },
+      })),
+    },
+  ];
+
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(askJsonLd) }} />
       <AskStudio campaigns={campaigns} />
     </main>
   );

@@ -12,6 +12,7 @@ import { homeFaqs } from "@/content/faqs";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
 import { siteConfig } from "@/content/site.config";
 import { prisma } from "@/lib/prisma";
+import { absoluteUrl, safeJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -43,9 +44,32 @@ async function getCampaigns(): Promise<CampaignCardData[]> {
 
 export default async function HomePage() {
   const campaigns = await getCampaigns();
+  const homeJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: homeFaqs.map(([question, answer]) => ({
+        "@type": "Question",
+        name: question,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: "Active PACLIPS Creator Campaigns",
+      itemListElement: campaigns.map((c, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: c.title,
+        url: absoluteUrl(`/campaigns/${c.slug}`),
+      })),
+    },
+  ];
 
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(homeJsonLd) }} />
       {/* 1. POSTER-SCALE EDITORIAL HERO */}
       <section className="ed-hero">
         <div className="ed-wrap">
