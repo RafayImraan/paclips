@@ -1,3 +1,34 @@
+/**
+ * =========================================================================
+ * ONE-PLACE REFERRAL CONFIG (Paste your referral IDs/links here once!)
+ * Leave any field empty ("") until you are approved for that program.
+ * =========================================================================
+ */
+export const PARTNER_REFERRALS: {
+  contentRewardsQuery: string;
+  payoneerUrl: string;
+  vyroUrl: string;
+  ssembleUrl: string;
+} = {
+  /** Example: "a=your_whop_username" — auto-appends to all 45 Content Rewards links */
+  contentRewardsQuery: "",
+  /** Your Payoneer Refer-a-Friend URL (pays ~$25 when Pakistani creators receive USD) */
+  payoneerUrl: "",
+  /** Optional custom referral URLs for Vyro & Ssemble */
+  vyroUrl: "",
+  ssembleUrl: "",
+};
+
+export function buildPartnerUrl(rawUrl: string): string {
+  if (rawUrl === "https://vyro.com" && PARTNER_REFERRALS.vyroUrl) return PARTNER_REFERRALS.vyroUrl;
+  if (rawUrl === "https://www.ssemble.com" && PARTNER_REFERRALS.ssembleUrl) return PARTNER_REFERRALS.ssembleUrl;
+  if (rawUrl.includes("contentrewards.com") && PARTNER_REFERRALS.contentRewardsQuery) {
+    const sep = rawUrl.includes("?") ? "&" : "?";
+    return `${rawUrl}${sep}${PARTNER_REFERRALS.contentRewardsQuery.replace(/^[?&]/, "")}`;
+  }
+  return rawUrl;
+}
+
 export type ExternalOpportunity = {
   id: string;
   platformName: string;

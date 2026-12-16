@@ -9,6 +9,23 @@ const optionalHttpsUrl = z.preprocess(
   z.string().trim().url().max(500).refine(httpsUrl, "Use a secure https URL.").optional(),
 );
 
+const optionalBudgetRange = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z
+    .enum([
+      "25k-50k",
+      "50k-150k",
+      "150k-500k",
+      "500k-plus",
+      "not-sure",
+      "under-500k",
+      "500k-1m",
+      "1m-5m",
+      "5m-plus",
+    ])
+    .optional(),
+);
+
 export const brandInquirySchema = z.object({
   brandName: z.string().trim().min(2).max(100),
   website: optionalHttpsUrl,
@@ -16,7 +33,7 @@ export const brandInquirySchema = z.object({
   contactName: z.string().trim().min(2).max(100),
   email: z.email().max(254).transform((value) => value.toLowerCase()),
   phone: z.string().trim().max(40).optional().default(""),
-  budgetRange: z.enum(["under-500k", "500k-1m", "1m-5m", "5m-plus", "not-sure"]).optional(),
+  budgetRange: optionalBudgetRange,
   goals: z.string().trim().max(700).optional().default(""),
   industry: z.string().trim().max(120).optional().default(""),
   audience: z.string().trim().max(300).optional().default(""),

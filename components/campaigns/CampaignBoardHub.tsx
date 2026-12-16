@@ -2,9 +2,13 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Check, LayoutGrid, List, Search } from "lucide-react";
+import { ArrowUpRight, Check, LayoutGrid, List, Search, SlidersHorizontal } from "lucide-react";
 import { CampaignCard, type CampaignCardData } from "@/components/campaigns/CampaignCard";
-import type { ExternalOpportunity } from "@/content/partner-opportunities";
+import {
+  buildPartnerUrl,
+  PARTNER_REFERRALS,
+  type ExternalOpportunity,
+} from "@/content/partner-opportunities";
 import { campaignPoolCents } from "@/lib/campaign-economics";
 import { formatPkr } from "@/lib/money";
 
@@ -55,6 +59,7 @@ export function CampaignBoardHub({
   currentPage,
   pageCount,
   searchQuery,
+  hasActiveFilters = false,
   filterSlot,
   paginationSlot,
   emptySlot,
@@ -65,6 +70,7 @@ export function CampaignBoardHub({
   currentPage: number;
   pageCount: number;
   searchQuery: string;
+  hasActiveFilters?: boolean;
   filterSlot: ReactNode;
   paginationSlot: ReactNode;
   emptySlot: ReactNode;
@@ -150,19 +156,31 @@ export function CampaignBoardHub({
       {/* TAB 1: PACLIPS DIRECT 0%-FEE POOLS */}
       {tab === "paclips" && (
         <div>
-          {filterSlot}
+          {totalPaclips >= 7 || hasActiveFilters ? (
+            filterSlot
+          ) : (
+            <details className="ed-filter-collapse">
+              <summary>
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                <span>Filter &amp; search briefs</span>
+              </summary>
+              <div style={{ marginTop: 14 }}>{filterSlot}</div>
+            </details>
+          )}
 
           {campaigns.length > 0 ? (
             <>
               <div className="ed-hub-meta">
                 <span>
                   Showing <strong className="mono" style={{ color: "var(--ink)" }}>{totalPaclips}</strong>{" "}
-                  {totalPaclips === 1 ? "brief" : "briefs"}
+                  active {totalPaclips === 1 ? "brief" : "briefs"}
                   {searchQuery ? ` for “${searchQuery}”` : ""} · 0% creator fee
                 </span>
-                <span className="mono">
-                  Page {currentPage} / {pageCount}
-                </span>
+                {pageCount > 1 && (
+                  <span className="mono">
+                    Page {currentPage} / {pageCount}
+                  </span>
+                )}
               </div>
 
               {view === "grid" ? (
@@ -263,6 +281,20 @@ export function CampaignBoardHub({
 
           <p className="ed-ext-disclaimer">
             External partner listings open on third-party clipping boards—rules, QA, and USD payouts are managed directly by each partner platform, not PACLIPS.
+            {PARTNER_REFERRALS.payoneerUrl ? (
+              <>
+                {" "}
+                <strong>Need a USD payout account in Pakistan?</strong>{" "}
+                <a
+                  href={PARTNER_REFERRALS.payoneerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="ed-text-link"
+                >
+                  Open Payoneer ($25 referral bonus) ↗
+                </a>
+              </>
+            ) : null}
           </p>
 
           <div className="ed-hub-meta">
@@ -278,10 +310,12 @@ export function CampaignBoardHub({
           {visibleExternal.length > 0 ? (
             view === "grid" ? (
               <div className="ed-partner-grid">
-                {visibleExternal.map((item) => (
+                {visibleExternal.map((item) => {
+                  const href = buildPartnerUrl(item.externalUrl);
+                  return (
                   <article className="ed-partner-card has-photo" key={item.id}>
                     <a
-                      href={item.externalUrl}
+                      href={href}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
                       className="ed-partner-photo"
@@ -304,7 +338,7 @@ export function CampaignBoardHub({
                         </span>
                       </div>
                       <h3>
-                        <a href={item.externalUrl} target="_blank" rel="noopener noreferrer nofollow">
+                        <a href={href} target="_blank" rel="noopener noreferrer nofollow">
                           {item.title}
                         </a>
                       </h3>
@@ -322,7 +356,7 @@ export function CampaignBoardHub({
                       <div className="ed-partner-foot">
                         <span className="mono">{item.platforms.join(" · ")}</span>
                         <a
-                          href={item.externalUrl}
+                          href={href}
                           target="_blank"
                           rel="noopener noreferrer nofollow"
                           className="ed-text-link"
@@ -332,7 +366,8 @@ export function CampaignBoardHub({
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="ed-compact-list" role="table" aria-label="Compact global drops list">
@@ -344,11 +379,13 @@ export function CampaignBoardHub({
                   <span>Platforms</span>
                   <span>Partner</span>
                 </div>
-                {visibleExternal.map((item) => (
+                {visibleExternal.map((item) => {
+                  const href = buildPartnerUrl(item.externalUrl);
+                  return (
                   <div className="ed-compact-row" role="row" key={item.id}>
                     <div className="ed-compact-main">
                       <a
-                        href={item.externalUrl}
+                        href={href}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
                         className="ed-compact-title"
@@ -368,7 +405,7 @@ export function CampaignBoardHub({
                       {item.platforms.join(" · ")}
                     </span>
                     <a
-                      href={item.externalUrl}
+                      href={href}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
                       className="ed-text-link"
@@ -376,7 +413,8 @@ export function CampaignBoardHub({
                       Visit ↗
                     </a>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )
           ) : (

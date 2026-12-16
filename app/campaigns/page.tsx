@@ -144,6 +144,22 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     }
   }
 
+  const hasActiveFilters = Boolean(
+    parsed.q ||
+      parsed.type !== "ALL" ||
+      parsed.category ||
+      parsed.platform ||
+      parsed.payMin ||
+      parsed.payMax ||
+      parsed.budgetMin ||
+      parsed.language ||
+      parsed.region ||
+      parsed.paymentModel ||
+      parsed.accessType ||
+      parsed.status !== "ACTIVE" ||
+      parsed.sort !== "newest",
+  );
+
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const boardJsonLd = [
     breadcrumbJsonLd([
@@ -226,6 +242,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             currentPage={parsed.page}
             pageCount={pageCount}
             searchQuery={parsed.q}
+            hasActiveFilters={hasActiveFilters}
             filterSlot={<CampaignFilters values={filters} categories={categories} languages={languages} regions={regions} preview={isLocalReferencePreview} />}
             paginationSlot={paginationNode}
             emptySlot={emptyNode}

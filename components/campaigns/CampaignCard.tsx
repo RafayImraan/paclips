@@ -145,7 +145,11 @@ export function CampaignCard({ campaign }: { campaign: CampaignCardData }) {
             {campaign.platforms.map((p) => (
               <span key={p}>{shortPlatform(p)}</span>
             ))}
-            <span>· {campaign._count?.members ?? 0} joined</span>
+            {(campaign._count?.members ?? 0) >= 10 ? (
+              <span>· {campaign._count?.members} joined</span>
+            ) : (
+              <span>· Open brief</span>
+            )}
           </div>
           <Link
             href={campaignUrl}

@@ -77,10 +77,9 @@ export function GeneralContactForm() {
               <textarea name="message" required minLength={10} maxLength={4000} rows={5} placeholder="How can the PACLIPS team help?" />
             </label>
           </div>
-          <label className="inquiry-honeypot" aria-hidden="true" tabIndex={-1}>
-            Leave this field empty
-            <input name="fax" autoComplete="off" tabIndex={-1} />
-          </label>
+          <div className="inquiry-honeypot" aria-hidden="true" data-nosnippet="">
+            <input name="fax" type="text" autoComplete="off" tabIndex={-1} defaultValue="" />
+          </div>
           {feedback?.kind === "error" && <p className="inquiry-error" role="alert">{feedback.text}</p>}
           <div className="inquiry-form-foot">
             <p>Use the brand inquiry form for new campaigns. General messages go straight to our support desk.</p>

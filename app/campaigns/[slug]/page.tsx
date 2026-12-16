@@ -322,7 +322,7 @@ export default async function CampaignDetailPage({
           </div>
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ink-muted)" }} className="mono">
-              <span>{membersCount} joined</span>
+              <span>{membersCount >= 10 ? `${membersCount} joined` : "Open brief · 0% fee"}</span>
               <span>{formatPkr(Math.max(0, poolCents - spentCents))} left</span>
             </div>
             <div className="ed-pool-hairline" style={{ marginTop: 8 }}>

@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 const budgetOptions = [
-  ["under-500k", "Under PKR 500,000"],
-  ["500k-1m", "PKR 500,000 – 1,000,000"],
-  ["1m-5m", "PKR 1,000,000 – 5,000,000"],
-  ["5m-plus", "PKR 5,000,000+"],
+  ["25k-50k", "PKR 25,000 – 50,000"],
+  ["50k-150k", "PKR 50,000 – 150,000"],
+  ["150k-500k", "PKR 150,000 – 500,000"],
+  ["500k-plus", "PKR 500,000+"],
   ["not-sure", "Not sure yet"],
 ] as const;
 
@@ -80,21 +80,27 @@ export function BrandInquiryDialog() {
         </div>
         {feedback?.kind === "success" ? <div className="inquiry-success" role="status"><h3>Thanks for the introduction.</h3><p>{feedback.text}</p><button type="button" className="ed-btn ed-btn-ink ed-btn-sm" onClick={() => dialog.current?.close()}>Done <span aria-hidden="true">→</span></button></div> : <form className="inquiry-form" onSubmit={submit}>
           <div className="inquiry-field-grid">
-            <label><span>Full name (contact name) <i>*</i></span><input name="contactName" required minLength={2} maxLength={100} autoComplete="name" placeholder="Your name" /></label>
-            <label><span>Business name (brand name) <i>*</i></span><input name="brandName" required minLength={2} maxLength={100} autoComplete="organization" placeholder="Your brand" /></label>
+            <label><span>Your name <i>*</i></span><input name="contactName" required minLength={2} maxLength={100} autoComplete="name" placeholder="Ali Raza" /></label>
+            <label><span>Brand or channel <i>*</i></span><input name="brandName" required minLength={2} maxLength={100} autoComplete="organization" placeholder="Your brand or channel" /></label>
             <label><span>Work email <i>*</i></span><input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="you@company.com" /></label>
-            <label><span>Phone <small>optional</small></span><input name="phone" type="tel" maxLength={40} autoComplete="tel" placeholder="Include country code" /></label>
-            <label><span>Industry</span><input name="industry" maxLength={120} placeholder="e.g. food, fashion, tech" /></label>
-            <label><span>Campaign objective</span><input name="goals" maxLength={700} placeholder="Reach, visibility, recognition…" /></label>
-            <label><span>Target audience</span><input name="audience" maxLength={300} placeholder="Who should see the campaign?" /></label>
-            <label><span>Platforms</span><select name="platforms" defaultValue=""><option value="">Choose a platform</option><option value="INSTAGRAM">Instagram</option><option value="TIKTOK">TikTok</option><option value="YOUTUBE">YouTube</option><option value="ALL">Instagram, TikTok and YouTube</option></select></label>
-            <label><span>Budget range <small>optional</small></span><select name="budgetRange" defaultValue=""><option value="">Choose a range</option>{budgetOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-            <label className="inquiry-wide"><span>Website <small>secure https link</small></span><input name="website" type="url" maxLength={500} placeholder="https://yourbrand.com" /></label>
-            <label className="inquiry-wide"><span>Message — tell us about the idea <i>*</i></span><textarea name="message" required minLength={10} maxLength={2000} rows={4} placeholder="What would you like creators to make?" /></label>
+            <label><span>Campaign budget <small>optional</small></span><select name="budgetRange" defaultValue=""><option value="">Choose a range</option>{budgetOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+            <label className="inquiry-wide"><span>Brief idea <i>*</i></span><textarea name="message" required minLength={10} maxLength={2000} rows={3} placeholder="What do you want creators to clip or film? (e.g. podcast highlights, product reels, app launch)" /></label>
           </div>
-          <label className="inquiry-honeypot" aria-hidden="true" tabIndex={-1}>Leave this field empty<input name="fax" autoComplete="off" tabIndex={-1} /></label>
+          <details className="inquiry-optional-details">
+            <summary>Add optional details (WhatsApp, platforms, website)</summary>
+            <div className="inquiry-field-grid" style={{ marginTop: 12 }}>
+              <label><span>WhatsApp / Phone</span><input name="phone" type="tel" maxLength={40} autoComplete="tel" placeholder="+92 300 0000000" /></label>
+              <label><span>Platforms</span><select name="platforms" defaultValue=""><option value="">Choose a platform</option><option value="ALL">Instagram, TikTok &amp; YouTube</option><option value="INSTAGRAM">Instagram Reels</option><option value="TIKTOK">TikTok</option><option value="YOUTUBE">YouTube Shorts</option></select></label>
+              <label><span>Industry</span><input name="industry" maxLength={120} placeholder="e.g. D2C, food, tech, podcast" /></label>
+              <label><span>Website <small>https://</small></span><input name="website" type="url" maxLength={500} placeholder="https://yourbrand.com" /></label>
+              <label className="inquiry-wide"><span>Target audience &amp; objective</span><input name="goals" maxLength={700} placeholder="Who should see this campaign?" /></label>
+            </div>
+          </details>
+          <div className="inquiry-honeypot" aria-hidden="true" data-nosnippet="">
+            <input name="fax" type="text" autoComplete="off" tabIndex={-1} defaultValue="" />
+          </div>
           {feedback?.kind === "error" && <p className="inquiry-error" role="alert">{feedback.text}</p>}
-          <div className="inquiry-form-foot"><p>We’ll use these details to respond to your inquiry. Website context, if provided, is used only to personalize the first draft.</p><button className="ed-btn ed-btn-ink" type="submit" aria-label="Send inquiry" disabled={pending}>{pending ? "Sending…" : "Send campaign enquiry"} <span aria-hidden="true">→</span></button></div>
+          <div className="inquiry-form-foot"><p>We respond within 24 hours with a tailored pool structure and creator rollout plan.</p><button className="ed-btn ed-btn-ink" type="submit" aria-label="Send inquiry" disabled={pending}>{pending ? "Sending…" : "Send campaign enquiry"} <span aria-hidden="true">→</span></button></div>
         </form>}
       </div>
     </dialog>
