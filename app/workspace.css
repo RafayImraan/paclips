@@ -1,3 +1,4 @@
+/* Legacy workspace base rules (Tailwind already loaded once by root layout) */
 
 :root {
   --page: #ffffff;

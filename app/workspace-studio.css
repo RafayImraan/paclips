@@ -449,6 +449,7 @@ body {
 
 /* ==========================================================================
    CRISP EDITORIAL SUBMISSIONS LEDGER & COMPACT NOTIFICATIONS
+   (Replaces giant rounded beige rectangles from image-7.png & image-8.png!)
    ========================================================================== */
 .creator-dashboard .creator-submissions-list {
   display: flex;
@@ -476,6 +477,7 @@ body {
 .creator-dashboard .creator-submission-row:last-child { border-bottom: 0; }
 .creator-dashboard .creator-submission-row:hover { background: #faf9f5; }
 
+/* Horizontal inline badges + crisp stacked title & metadata */
 .creator-dashboard .creator-submission-main {
   display: flex;
   flex-wrap: wrap;
@@ -505,6 +507,7 @@ body {
 }
 .creator-dashboard .creator-submission-main > a:hover { border-bottom-color: var(--blue); }
 
+/* Crisp Status Tags */
 .creator-dashboard .creator-submission-status {
   display: inline-flex;
   align-items: center;
@@ -536,6 +539,7 @@ body {
   color: #c92a2a;
 }
 
+/* Right-side Horizontal Tabular-Nums Metrics */
 .creator-dashboard .creator-submission-stats {
   display: flex;
   flex-direction: row;
@@ -672,6 +676,7 @@ body {
 }
 .creator-action-link:hover { color: var(--blue); }
 
+/* Submit Studio Form */
 .creator-dashboard .creator-submit-section {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
@@ -744,6 +749,7 @@ body {
   flex-shrink: 0;
 }
 
+/* Social & Payout Helpers */
 .creator-social-panel {
   display: grid;
   grid-template-columns: minmax(220px, 0.78fr) minmax(0, 1.22fr);

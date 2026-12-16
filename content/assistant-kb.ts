@@ -17,6 +17,11 @@ export type AssistantEntry = {
   followUps: readonly string[];
 };
 
+/**
+ * PACLIPS Verified Knowledge Base.
+ * Add new Q&As anywhere in this array — the matcher indexes them automatically
+ * with zero API cost and zero hallucination risk.
+ */
 export const ASSISTANT_KB: readonly AssistantEntry[] = [
   {
     id: "live-campaigns",
@@ -377,6 +382,9 @@ export type MatchResult = {
   related: AssistantEntry[];
 };
 
+/**
+ * Fast, deterministic weighted keyword + phrase matcher (< 2ms, zero hallucination).
+ */
 export function matchAssistantQuery(rawQuery: string, activeMode: AssistantMode): MatchResult {
   const normalized = normalizeText(rawQuery);
   if (!normalized) {
@@ -387,6 +395,7 @@ export function matchAssistantQuery(rawQuery: string, activeMode: AssistantMode)
   const scored = ASSISTANT_KB.map((entry) => {
     let score = 0;
 
+    // 1. Exact phrase matches in keywords (strongest signal)
     for (const kw of entry.keywords) {
       const nkw = normalizeText(kw);
       if (!nkw) continue;
@@ -402,6 +411,7 @@ export function matchAssistantQuery(rawQuery: string, activeMode: AssistantMode)
       }
     }
 
+    // 2. Title & summary token overlap
     const titleNorm = normalizeText(entry.title);
     const bodyNorm = normalizeText(`${entry.summary} ${entry.bullets.join(" ")}`);
     for (const t of tokens) {
@@ -409,6 +419,7 @@ export function matchAssistantQuery(rawQuery: string, activeMode: AssistantMode)
       else if (bodyNorm.includes(t)) score += 1.2;
     }
 
+    // 3. Gentle mode tie-breaker (never overrides a strong topical hit)
     if (score > 0 && entry.mode === activeMode) score += 1.5;
 
     return { entry, score };

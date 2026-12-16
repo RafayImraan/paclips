@@ -11,6 +11,11 @@ const CHAPTERS = [
   { num: "03", label: "Payouts", note: "20,000+ views qualify for funded PKR pools", seek: 22 },
 ] as const;
 
+/**
+ * Compact, art-directed 2-column Cinema Showcase:
+ * - Left: Native 16:9 bounded video frame (never swallows the whole viewport).
+ * - Right: Interactive Editorial Chapter Rail + clickable scrubber + play/mute controls.
+ */
 export function HeroCinemaStage() {
   const frameRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -108,6 +113,7 @@ export function HeroCinemaStage() {
     <div className="ed-cinema-band">
       <div className="ed-wrap">
         <div className="ed-cinema-split">
+          {/* Left: Compact Native 16:9 Framed Video */}
           <div
             ref={frameRef}
             className="ed-cinema-frame"
@@ -135,6 +141,7 @@ export function HeroCinemaStage() {
             />
           </div>
 
+          {/* Right: Editorial Chapter Deck & Controls */}
           <div className="ed-cinema-deck">
             <div className="ed-cinema-deck-head">
               <span className="ed-label" style={{ color: "var(--yellow)" }}>

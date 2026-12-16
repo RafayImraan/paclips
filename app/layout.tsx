@@ -127,7 +127,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <span>© {new Date().getFullYear()} PACLIPS</span>
               <span className="mono">INSTAGRAM · TIKTOK · YOUTUBE</span>
             </div>
-            
           </div>
         </footer>
       </body>

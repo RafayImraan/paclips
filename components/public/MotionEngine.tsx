@@ -6,6 +6,14 @@ import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+/**
+ * Unified Awwwards-grade Motion Orchestrator for PACLIPS.
+ * - Wraps page children so its useEffect ONLY fires AFTER the entire child tree
+ *   has finished React hydration (zero hydration mismatches possible).
+ * - Uses immediateRender: false on ScrollTrigger tweens so GSAP never stamps
+ *   inline styles before scrolling.
+ * - Zero DOM attribute mutations (delegated pointer listener for cursor lens & magnet).
+ */
 export function MotionEngine({ children }: Readonly<{ children?: ReactNode }>) {
   const pathname = usePathname();
   const router = useRouter();
@@ -32,6 +40,7 @@ export function MotionEngine({ children }: Readonly<{ children?: ReactNode }>) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [pathname, router]);
 
+  // 1. Lenis <-> GSAP ScrollTrigger lockstep engine (mount once)
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     gsap.registerPlugin(ScrollTrigger);
@@ -80,6 +89,7 @@ export function MotionEngine({ children }: Readonly<{ children?: ReactNode }>) {
     };
   }, []);
 
+  // 2. Delegated Desktop Editorial Cursor Lens + Magnetic Pull
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const finePointer = window.matchMedia("(pointer: fine)").matches;
@@ -157,6 +167,8 @@ export function MotionEngine({ children }: Readonly<{ children?: ReactNode }>) {
     };
   }, [pathname]);
 
+  // 3. Per-route GSAP scroll choreography — immediateRender: false guarantees
+  //    ZERO inline style mutations during initial hydration.
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

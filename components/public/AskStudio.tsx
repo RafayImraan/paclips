@@ -75,6 +75,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
   return (
     <section className="ask-studio">
       <div className="ed-wrap">
+        {/* Top Masthead */}
         <header className="ask-header">
           <div>
             <span className="ed-label" style={{ color: "var(--yellow)" }}>
@@ -105,7 +106,9 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
           </div>
         </header>
 
+        {/* Main 2-Column Obsidian Command Stage */}
         <div className="ask-grid">
+          {/* Left Editorial Rail */}
           <aside className="ask-rail">
             <div className="ask-rail-block">
               <div className="ask-rail-head">
@@ -172,6 +175,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
             </div>
           </aside>
 
+          {/* Right Interactive Desk */}
           <div className="ask-stage">
             <div className="ask-feed" aria-live="polite">
               {exchanges.length === 0 ? (
@@ -215,11 +219,13 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
 
                   {exchanges.map((item) => (
                     <article className="ask-exchange" key={item.id}>
+                      {/* User Question */}
                       <div className="ask-user-q">
                         <span className="mono">YOU</span>
                         <p>{item.query}</p>
                       </div>
 
+                      {/* Verified Studio Answer Sheet */}
                       {item.entry ? (
                         <div className="ask-answer-sheet">
                           <div className="ask-answer-top">
@@ -250,6 +256,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
                             ))}
                           </ul>
 
+                          {/* Embedded Live Campaign Cards when user asks for open briefs */}
                           {item.entry.showLiveCampaigns && campaigns.length > 0 && (
                             <div className="ask-live-campaigns">
                               <span className="ed-label">LIVE ON PACLIPS RIGHT NOW</span>
@@ -268,6 +275,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
                             </div>
                           )}
 
+                          {/* Direct Action CTA */}
                           {item.entry.cta && (
                             <div className="ask-answer-cta">
                               {item.entry.cta.kind === "link" ? (
@@ -282,6 +290,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
                             </div>
                           )}
 
+                          {/* Clickable Follow-Up Prompts */}
                           <div className="ask-followups">
                             <span className="mono">NEXT QUESTIONS</span>
                             <div>
@@ -294,6 +303,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
                           </div>
                         </div>
                       ) : (
+                        /* Transparent Human Escalation Card (Zero Hallucination) */
                         <div className="ask-answer-sheet">
                           <div className="ask-answer-top">
                             <span className="ask-verified-pill">DIRECT TEAM ESCALATION</span>
@@ -331,6 +341,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
               )}
             </div>
 
+            {/* Bottom Prompt Input Bar */}
             <form className="ask-composer" onSubmit={onSubmit}>
               <label htmlFor="ask-paclips-input" className="sr-only">
                 Ask PACLIPS a question
