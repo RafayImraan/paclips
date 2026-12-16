@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { SubmissionForm } from "@/components/creator/SubmissionForm";
 import { PayoutManagement } from "@/components/creator/PayoutManagement";
 import { siteConfig } from "@/content/site.config";
+import { computeCreatorTier } from "@/lib/creator-tier";
 import { SocialVerificationPanel } from "@/components/creator/SocialVerificationPanel";
 import { NotificationInbox } from "@/components/NotificationInbox";
 import { WorkspaceNav } from "@/components/layout/WorkspaceNav";
@@ -127,10 +128,30 @@ export default async function CreatorDashboardPage({ searchParams }: { searchPar
   });
   const joinedCampaignSlides = joined.map((membership) => toCampaignSlide(membership.campaign, false));
   const openCampaignSlides = (data?.openCampaigns ?? []).map((campaign) => toCampaignSlide(campaign, true));
+  const creatorTier = computeCreatorTier({
+    approvedClips: submissions.filter((s) => s.status === "APPROVED").length,
+    rejectedClips: submissions.filter((s) => s.status === "REJECTED").length,
+    flaggedClips: submissions.filter((s) => s.flags.length > 0).length,
+    totalEligibleViews: totalViews,
+    verifiedSocialCount: verifiedAccounts.length,
+  });
 
   return (
     <main className="creator-dashboard section-shell">
-      <section className="creator-welcome" id="workspace-overview"><div><span className="section-kicker">YOUR CREATOR WORKSPACE</span><h1>Good to see you{user.name ? `, ${user.name.split(/\s+/)[0]}` : ""}.</h1><p>Track your clips, campaign work, and verified earnings in one place.</p></div><div className="creator-welcome-actions"><Link className="button button-secondary" href="#submit-clip">Submit a clip <span aria-hidden="true">↓</span></Link><Link className="button" href="/campaigns">Explore campaigns <span aria-hidden="true">→</span></Link></div></section>
+      <section className="creator-welcome" id="workspace-overview">
+        <div>
+          <span className="section-kicker">
+            {creatorTier.label.toUpperCase()} · TRUST SCORE {creatorTier.trustScore}/100 · {creatorTier.approvalRatePct}% QA PASS
+          </span>
+          <h1>Good to see you{user.name ? `, ${user.name.split(/\s+/)[0]}` : ""}.</h1>
+          <p>{creatorTier.nextMilestone}</p>
+        </div>
+        <div className="creator-welcome-actions">
+          <Link className="button button-secondary" href={`/u/${user.id}`}>Public portfolio <span aria-hidden="true">↗</span></Link>
+          <Link className="button button-secondary" href="#submit-clip">Submit a clip <span aria-hidden="true">↓</span></Link>
+          <Link className="button" href="/campaigns">Explore campaigns <span aria-hidden="true">→</span></Link>
+        </div>
+      </section>
       <WorkspaceNav label="Creator" items={[
         { label: "Overview", href: "#workspace-overview" },
         { label: "My campaigns", href: "#my-campaigns" },

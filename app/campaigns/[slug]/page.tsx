@@ -9,6 +9,7 @@ import { auth } from "@/auth";
 import { JoinCampaignButton } from "@/components/creator/JoinCampaignButton";
 import { CampaignApplicationForm } from "@/components/creator/CampaignApplicationForm";
 import { StickyCta } from "@/components/public/StickyCta";
+import { ShareBriefButton } from "@/components/campaigns/ShareBriefButton";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
 import { constantTimeEqual } from "@/server/security/guards";
 
@@ -20,6 +21,23 @@ function textList(rules: unknown, key: keyof RulesShape) {
   const value = (rules as RulesShape)[key];
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
+const FALLBACK_COVERS = [
+  "/images/campaigns/karachi-roast.jpg",
+  "/images/campaigns/pulse-audio.jpg",
+  "/images/campaigns/campus-drivers.jpg",
+  "/images/campaigns/noor-botanicals.jpg",
+  "/images/campaigns/velocity-run.jpg",
+  "/images/campaigns/finpay-wallet.jpg",
+] as const;
+
+function resolveDetailCover(raw: string | null | undefined, slug: string): string {
+  const thumb = raw?.trim();
+  if (thumb && (thumb.startsWith("https://") || thumb.startsWith("/images/campaigns/"))) return thumb;
+  let hash = 0;
+  for (let i = 0; i < slug.length; i++) hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
+  return FALLBACK_COVERS[hash % FALLBACK_COVERS.length];
+}
+
 function safeResourceUrl(raw: string | null | undefined) {
   if (!raw) return null;
   if (raw.startsWith("/")) return raw;
@@ -94,7 +112,7 @@ export default async function CampaignDetailPage({
   const doRules = dbCampaign ? textList(dbCampaign.rules, "do") : fallback!.rules.do;
   const dontRules = dbCampaign ? textList(dbCampaign.rules, "dont") : fallback!.rules.dont;
   const termsSummary = fallback ? fallback.terms : `Prize pool of ${formatPkr(poolCents)} shared proportionally among QA-approved creators reaching ${threshold.toLocaleString("en-US")}+ eligible views.`;
-  const coverSrc = safeResourceUrl(dbCampaign ? dbCampaign.thumbnail : fallback!.thumbnail) ?? "/images/campaigns/karachi-roast.jpg";
+  const coverSrc = resolveDetailCover(dbCampaign ? dbCampaign.thumbnail : fallback!.thumbnail, slug);
   const folderUrl = dbCampaign ? safeResourceUrl(dbCampaign.contentFolderUrl) : null;
   const requestedUrl = `/campaigns/${slug}${inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`;
   const joinUrl = `/login?next=${encodeURIComponent(requestedUrl)}`;
@@ -269,9 +287,20 @@ export default async function CampaignDetailPage({
               Sign in to join <ArrowRight aria-hidden="true" />
             </Link>
           )}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--ink-muted)" }}>
-            <ShieldCheck size={15} color="var(--green)" />
-            <span>Human QA review in 28–48 hours.</span>
+          <ShareBriefButton title={title} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: 12.5, color: "var(--ink-muted)", borderTop: "1px solid var(--rule)", paddingTop: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <ShieldCheck size={15} color="var(--green)" />
+              <span>0% creator fee · Keep 100% of your share</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Check size={14} color="var(--cobalt)" />
+              <span>Rule-locked human QA in 28–48 hours</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Check size={14} color="var(--cobalt)" />
+              <span>JazzCash · EasyPaisa · Bank transfer</span>
+            </div>
           </div>
         </aside>
       </div>

@@ -78,8 +78,8 @@ export default async function HomePage() {
 
           <div className="ed-hero-ledger" aria-label="Platform terms">
             <div className="ed-ledger-cell">
-              <span>Platforms</span>
-              <strong>IG · TikTok · Shorts</strong>
+              <span>Creator Fee</span>
+              <strong>0% (Keep 100%)</strong>
             </div>
             <div className="ed-ledger-cell">
               <span>Qualification</span>
@@ -90,16 +90,17 @@ export default async function HomePage() {
               <strong>{siteConfig.reviewWindow}</strong>
             </div>
             <div className="ed-ledger-cell">
-              <span>Prize Pools</span>
-              <strong>PKR 20K – 80K</strong>
+              <span>Payouts</span>
+              <strong>PKR · JazzCash · Bank</strong>
             </div>
           </div>
         </div>
 
+        {/* FULL-BLEED CINEMA STAGE WITH REAL VIDEO CHAPTER SCRUBBING */}
         <HeroCinemaStage />
       </section>
 
-      {/* 2. SWISS MANIFESTO INDEX */}
+      {/* 2. SWISS MANIFESTO INDEX (Zero Cards, Zero Fake Widgets) */}
       <section className="ed-section" id="benefits">
         <div className="ed-wrap">
           <div className="ed-manifesto-grid">

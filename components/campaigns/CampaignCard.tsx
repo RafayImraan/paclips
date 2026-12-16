@@ -35,12 +35,25 @@ const FALLBACK_PHOTOS = [
 ] as const;
 
 function resolveCoverSrc(campaign: CampaignCardData): string {
-  if (campaign.thumbnail && (campaign.thumbnail.startsWith("/") || campaign.thumbnail.startsWith("https://"))) {
-    return campaign.thumbnail;
+  const thumb = campaign.thumbnail?.trim();
+  if (
+    thumb &&
+    (thumb.startsWith("https://") || thumb.startsWith("/images/campaigns/"))
+  ) {
+    return thumb;
   }
   let hash = 0;
   for (let i = 0; i < campaign.slug.length; i++) hash = (hash * 31 + campaign.slug.charCodeAt(i)) >>> 0;
   return FALLBACK_PHOTOS[hash % FALLBACK_PHOTOS.length];
+}
+
+function daysLeftLabel(endsAt: Date | null): string | null {
+  if (!endsAt) return null;
+  const diffDays = Math.ceil((endsAt.getTime() - Date.now()) / 86_400_000);
+  if (diffDays <= 0) return "Closing today";
+  if (diffDays === 1) return "1 day left";
+  if (diffDays <= 30) return `${diffDays}d left`;
+  return null;
 }
 
 function shortPlatform(platform: string) {
@@ -56,6 +69,7 @@ export function CampaignCard({ campaign }: { campaign: CampaignCardData }) {
   const campaignUrl = campaign.referenceUrl ?? `/campaigns/${campaign.slug}`;
   const isReferencePreview = Boolean(campaign.referenceUrl);
   const coverSrc = resolveCoverSrc(campaign);
+  const closing = daysLeftLabel(campaign.endsAt);
 
   return (
     <article className="ed-campaign-card">
@@ -70,6 +84,11 @@ export function CampaignCard({ campaign }: { campaign: CampaignCardData }) {
         <span className={`ed-photo-stamp${campaign.type === "CLIPPING" ? " is-clipping" : ""}`}>
           {campaign.type === "CLIPPING" ? "Clipping" : "UGC"}
         </span>
+        {closing && (
+          <span className="ed-photo-stamp" style={{ left: "auto", right: 12, background: "rgba(11,14,20,0.85)", color: "#fff" }}>
+            {closing}
+          </span>
+        )}
         <span className="ed-photo-ribbon" aria-hidden="true">
           <span>{formatPkr(poolCents)} POOL</span>
           <span>OPEN BRIEF ↗</span>
