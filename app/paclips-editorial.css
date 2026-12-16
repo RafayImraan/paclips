@@ -2753,3 +2753,182 @@ img, video, svg { display: block; max-width: 100%; }
   .ed-partner-grid,
   .ed-tools-row { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   CAMPAIGN BOARD HUB: 3-TAB SWITCHER + COMPACT LIST / CARD TOGGLE
+   ========================================================================== */
+.ed-hub-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--rule-strong);
+  margin-bottom: 22px;
+}
+.ed-hub-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ed-hub-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--white);
+  color: var(--ink-2);
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.ed-hub-tab em {
+  font-style: normal;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: var(--paper-alt);
+  color: var(--ink);
+}
+.ed-hub-tab:hover { border-color: var(--ink); color: var(--ink); }
+.ed-hub-tab.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+.ed-hub-tab.is-active em {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.ed-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--white);
+}
+.ed-view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ed-view-toggle button + button { border-left: 1px solid var(--rule); }
+.ed-view-toggle button.is-active { background: var(--ink); color: var(--yellow); }
+
+.ed-hub-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.ed-hub-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 36px;
+}
+
+/* Compact High-Density Table / List View (12+ Campaigns Per Screen) */
+.ed-compact-list {
+  background: var(--white);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.ed-compact-head,
+.ed-compact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) 96px 135px 125px 110px 84px;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 18px;
+}
+.ed-compact-head {
+  background: var(--paper-alt);
+  border-bottom: 1px solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+.ed-compact-row {
+  border-bottom: 1px solid var(--rule);
+  transition: background-color 0.14s ease;
+}
+.ed-compact-row:last-child { border-bottom: 0; }
+.ed-compact-row:hover { background: #faf9f5; }
+.ed-compact-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ed-compact-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-compact-title:hover { color: var(--cobalt); }
+.ed-compact-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Global Drops Controls */
+.ed-ext-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.ed-ext-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-ext-disclaimer {
+  margin-bottom: 20px;
+  padding: 11px 14px;
+  border-left: 3px solid var(--cobalt);
+  background: var(--white);
+  border-top: 1px solid var(--rule);
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 960px) {
+  .ed-compact-head { display: none; }
+  .ed-compact-row {
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    padding: 15px 16px;
+  }
+  .ed-compact-main { grid-column: 1 / -1; }
+  .ed-compact-title,
+  .ed-compact-sub { white-space: normal; }
+}

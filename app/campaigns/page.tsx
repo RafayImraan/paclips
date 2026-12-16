@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { CampaignCard, type CampaignCardData } from "@/components/campaigns/CampaignCard";
+import type { CampaignCardData } from "@/components/campaigns/CampaignCard";
+import { CampaignBoardHub } from "@/components/campaigns/CampaignBoardHub";
 import { campaignHref, CampaignFilters, type CampaignFilterValues } from "@/components/campaigns/CampaignFilters";
 import { localCampaignReferencePreview } from "@/content/local-campaign-reference-preview";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
@@ -167,6 +168,32 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     },
   ];
 
+  const paginationNode = pageCount > 1 ? (
+    <nav className="ed-hub-pagination" aria-label="Campaign pages">
+      {parsed.page > 1 && (
+        <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page - 1, isLocalReferencePreview)}>
+          ← Previous
+        </Link>
+      )}
+      <span className="mono" style={{ fontSize: 13 }}>{parsed.page} / {pageCount}</span>
+      {parsed.page < pageCount && (
+        <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page + 1, isLocalReferencePreview)}>
+          Next →
+        </Link>
+      )}
+    </nav>
+  ) : null;
+
+  const emptyNode = (
+    <div style={{ padding: "56px 0" }}>
+      <h2 style={{ fontSize: 28 }}>No briefs match those filters.</h2>
+      <p style={{ marginTop: 8, color: "var(--ink-2)" }}>Clear a filter or widen your search.</p>
+      <div style={{ marginTop: 20 }}>
+        <Link href="/campaigns" className="ed-btn ed-btn-ink">Reset filters <ArrowRight aria-hidden="true" /></Link>
+      </div>
+    </div>
+  );
+
   return (
     <main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(boardJsonLd) }} />
@@ -177,128 +204,34 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             <h1>
               Active <span className="serif-italic" style={{ color: "var(--cobalt)" }}>briefs.</span>
             </h1>
-            <p>Funded PKR pools, clear Do/Don&apos;t rules, and open submission windows across Instagram, TikTok, and YouTube.</p>
+            <p>Switch cleanly between 0%-fee PACLIPS PKR pools, paginated global USD drops, and creator editing tools.</p>
           </div>
           <div className="ed-aside-rule">
-            <span className="ed-label">OPEN NOW</span>
-            <div className="mono" style={{ marginTop: 6, fontSize: 32, fontWeight: 700 }}>{total}</div>
-            <div style={{ fontSize: 13, color: "var(--ink-muted)" }}>Verified campaigns · 20,000+ view pools</div>
+            <span className="ed-label">OPPORTUNITIES LIVE</span>
+            <div className="mono" style={{ marginTop: 6, fontSize: 32, fontWeight: 700 }}>
+              {total + externalOpportunities.length}
+            </div>
+            <div style={{ fontSize: 13, color: "var(--ink-muted)" }}>
+              {total} PACLIPS PKR pools · {externalOpportunities.length} global partner drops
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="ed-section" style={{ paddingTop: 0 }}>
+      <section className="ed-section" style={{ paddingTop: 24 }}>
         <div className="ed-wrap">
-          <CampaignFilters values={filters} categories={categories} languages={languages} regions={regions} preview={isLocalReferencePreview} />
-
-          {campaigns.length > 0 ? (
-            <>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20, fontSize: 13, color: "var(--ink-muted)" }}>
-                <span>
-                  Showing <strong className="mono" style={{ color: "var(--ink)" }}>{total}</strong> {total === 1 ? "brief" : "briefs"}
-                  {parsed.q ? ` for “${parsed.q}”` : ""}
-                </span>
-                <span className="mono">Page {parsed.page} / {pageCount}</span>
-              </div>
-
-              <div className="ed-campaign-grid">
-                {campaigns.map((campaign) => (
-                  <CampaignCard key={campaign.id} campaign={campaign} />
-                ))}
-              </div>
-
-              {pageCount > 1 && (
-                <nav style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 16, marginTop: 40 }} aria-label="Campaign pages">
-                  {parsed.page > 1 && <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page - 1, isLocalReferencePreview)}>← Previous</Link>}
-                  <span className="mono" style={{ fontSize: 13 }}>{parsed.page} / {pageCount}</span>
-                  {parsed.page < pageCount && <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page + 1, isLocalReferencePreview)}>Next →</Link>}
-                </nav>
-              )}
-            </>
-          ) : (
-            <div style={{ padding: "56px 0" }}>
-              <h2 style={{ fontSize: 28 }}>No briefs match those filters.</h2>
-              <p style={{ marginTop: 8, color: "var(--ink-2)" }}>Clear a filter or widen your search.</p>
-              <div style={{ marginTop: 20 }}>
-                <Link href="/campaigns" className="ed-btn ed-btn-ink">Reset filters <ArrowRight aria-hidden="true" /></Link>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* TRANSPARENT EXTERNAL PARTNER OPPORTUNITIES (Daily Clipper Traffic Magnet) */}
-      <section className="ed-section ed-section-bordered" id="global-opportunities">
-        <div className="ed-wrap">
-          <div className="ed-section-bar">
-            <div>
-              <span className="ed-label">EXTERNAL PARTNER BOARD · USD POOLS</span>
-              <h2>
-                Global clipping drops <span className="serif-italic" style={{ color: "var(--cobalt)" }}>outside PACLIPS.</span>
-              </h2>
-            </div>
-            <p style={{ maxWidth: "42ch", fontSize: 13.5, color: "var(--ink-muted)" }}>
-              Curated third-party clipping boards for daily opportunities. External listings open on the partner platform—rules, QA, and payouts are managed directly by each partner, not PACLIPS.
-            </p>
-          </div>
-
-          <div className="ed-partner-grid">
-            {externalOpportunities.map((item) => (
-              <article className="ed-partner-card" key={item.id}>
-                <div className="ed-partner-top">
-                  <span className="ed-partner-tag">EXTERNAL · {item.type}</span>
-                  <span className="mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>{item.checkedDate}</span>
-                </div>
-                <span className="ed-partner-source">{item.platformName}</span>
-                <h3>{item.title}</h3>
-                <p className="ed-partner-note">{item.audienceNote}</p>
-                <div className="ed-partner-ledger">
-                  <div>
-                    <small>Listed rate</small>
-                    <strong className="mono">{item.rateLabel}</strong>
-                  </div>
-                  <div>
-                    <small>Pool / Cap</small>
-                    <strong className="mono">{item.budgetLabel}</strong>
-                  </div>
-                </div>
-                <div className="ed-partner-foot">
-                  <span className="mono">{item.platforms.join(" · ")}</span>
-                  <a
-                    href={item.externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow"
-                    className="ed-text-link"
-                  >
-                    Visit partner ↗
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          {/* Monetizable Editor Toolkit */}
-          <div className="ed-tools-strip">
-            <div>
-              <span className="ed-label">CREATOR EDITING STACK</span>
-              <h3 style={{ marginTop: 6, fontSize: 22, fontWeight: 900 }}>Tools Pakistani clippers ship faster with.</h3>
-            </div>
-            <div className="ed-tools-row">
-              {creatorToolPartners.map((tool) => (
-                <a
-                  key={tool.id}
-                  href={tool.partnerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="ed-tool-tile"
-                >
-                  <span className="mono">{tool.category}</span>
-                  <strong>{tool.name} ↗</strong>
-                  <p>{tool.summary}</p>
-                </a>
-              ))}
-            </div>
-          </div>
+          <CampaignBoardHub
+            campaigns={campaigns}
+            totalPaclips={total}
+            currentPage={parsed.page}
+            pageCount={pageCount}
+            searchQuery={parsed.q}
+            filterSlot={<CampaignFilters values={filters} categories={categories} languages={languages} regions={regions} preview={isLocalReferencePreview} />}
+            paginationSlot={paginationNode}
+            emptySlot={emptyNode}
+            externalDrops={externalOpportunities}
+            tools={creatorToolPartners}
+          />
         </div>
       </section>
     </main>
