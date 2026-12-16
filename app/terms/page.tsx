@@ -1,0 +1,10 @@
+import type { Metadata } from "next";
+import { LegalPage, type LegalSection } from "@/components/legal/LegalPage";
+export const metadata: Metadata = { title: "Terms of service", description: "Rules for using PACLIPS and participating in creator campaigns.", alternates: { canonical: "/terms" } };
+const sections: LegalSection[] = [
+  { heading: "Using PACLIPS", paragraphs: ["PACLIPS connects brands with creators for short-form content campaigns. You must provide accurate account information, keep your sign-in credentials secure, and use the service lawfully.", "Campaign participation is subject to each campaign brief, eligibility rules, budget availability, and review by the PACLIPS team. A listing does not guarantee work, views, earnings, or payment."] },
+  { heading: "Content and campaign work", paragraphs: ["You are responsible for having the rights and permissions needed for content you submit. Follow the campaign brief, platform rules, applicable advertising disclosures, and PACLIPS Content Guidelines.", "PACLIPS may review, reject, or remove submissions that do not meet a brief or applicable rules. View counts and earnings may be adjusted after review under campaign terms."] },
+  { heading: "Budgets and payouts", paragraphs: ["Campaign funding and creator payouts are currently handled manually. A displayed estimate, pending amount, or payment request is not confirmation that funds have cleared. Payment eligibility, timing, fees, taxes, supported countries, and currency terms may be subject to campaign-specific terms and applicable law."] },
+  { heading: "Availability and changes", paragraphs: ["The service may change as it is maintained. Access may be suspended for suspected abuse, security issues, legal requirements, or material violations of campaign terms. Campaign-specific terms and applicable law may add requirements."] },
+];
+export default function TermsPage() { return <LegalPage title="Terms of service" description="Rules for using PACLIPS and participating in creator campaigns." sections={sections} />; }

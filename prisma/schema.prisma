@@ -1,0 +1,960 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CREATOR
+  BRAND
+  ADMIN
+  AGENT
+}
+
+enum Platform {
+  TIKTOK
+  INSTAGRAM
+  YOUTUBE
+}
+
+enum CampaignType {
+  CLIPPING
+  UGC
+}
+
+enum CampaignStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  COMPLETED
+  REJECTED
+}
+
+enum CampaignPaymentModel {
+  CPM
+  FLAT_PER_POST
+  RETAINER
+  POOL
+}
+
+enum DraftStatus {
+  PENDING
+  NEEDS_CHANGES
+  APPROVED
+  POSTED
+  REJECTED
+}
+
+enum EarningPhase {
+  QUEUED
+  ARRIVING
+  RECEIVED
+}
+
+enum WalletEntryType {
+  CREDIT
+  RESERVE
+  RELEASE
+  DEBIT
+}
+
+enum BrandRole {
+  ADMIN
+  MODERATOR
+}
+
+enum CampaignAccessType {
+  OPEN
+  APPLICATION
+  PRIVATE
+}
+
+enum CampaignReviewMode {
+  ADMIN
+  BRAND
+}
+
+enum CampaignApplicationStatus {
+  PENDING
+  APPROVED
+  NOT_ELIGIBLE
+}
+
+enum SubmissionAppealStatus {
+  PENDING
+  UPHELD
+  OVERTURNED
+}
+
+enum CampaignMilestoneType {
+  LOW_BUDGET
+  EXHAUSTED
+  ENDED
+}
+
+enum MemberStatus {
+  JOINED
+  ACTIVE
+  COMPLETED
+  LEFT
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum EarningStatus {
+  PENDING
+  APPROVED
+  PAID
+}
+
+enum PayoutStatus {
+  REQUESTED
+  APPROVED
+  PAID
+  REJECTED
+}
+
+enum TransactionType {
+  BRAND_FUNDING
+  PLATFORM_FEE
+  CREATOR_PAYOUT
+  REFUND
+  ADJUSTMENT
+}
+
+enum TransactionProvider {
+  MANUAL_BANK_TRANSFER
+  STRIPE
+  INTERNAL_LEDGER
+}
+
+enum FundingRequestStatus {
+  REQUESTED
+  RECEIVED
+  REJECTED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CONVERTED
+  LOST
+}
+
+enum LeadMessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum NotificationType {
+  GENERAL
+  CAMPAIGN
+  SUBMISSION
+  EARNING
+  PAYOUT
+  LEAD
+}
+
+enum AgentApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum SocialVerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  country       String?
+  role          Role      @default(CREATOR)
+  suspendedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  creatorProfile CreatorProfile?
+  ownedBrands    Brand[]
+  memberships    CampaignMember[]
+  submissions    Submission[]
+  payouts        Payout[]
+  transactions   Transaction[]
+  campaignApplications CampaignApplication[]
+  payoutMethods  PayoutMethod[]
+  socialVerificationRequests SocialVerificationRequest[]
+  notifications  Notification[]
+  auditEvents    AuditLog[]
+  agentKeysCreated AgentApiKey[] @relation("AgentKeyCreator")
+  agentApprovalsReviewed AgentApproval[] @relation("AgentApprovalReviewer")
+  postingOtps PostingInstructionOtp[]
+  leaderboardEntries CampaignLeaderboardEntry[]
+  submissionFeedback SubmissionFeedback[]
+  drafts          DraftSubmission[]
+  draftsReviewed  DraftSubmission[] @relation("DraftReviewedBy")
+  brandMemberships BrandMember[]
+  brandBans       BrandBan[]
+  brandBansCreated BrandBan[] @relation("BrandBanCreatedBy")
+  wallet          CreatorWallet?
+  walletEntries   WalletEntry[]
+
+  @@index([role, createdAt])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model CreatorProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  bio          String?  @db.Text
+  payoutMethod String?
+  pendingCents Int      @default(0)
+  approvedCents Int     @default(0)
+  paidCents    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialAccounts SocialAccount[]
+}
+
+model PayoutMethod {
+  id                String   @id @default(cuid())
+  userId            String
+  label             String
+  provider          String
+  encryptedDetails  String   @db.Text
+  maskedDetails     String
+  isDefault         Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payouts           Payout[]
+
+  @@index([userId, createdAt])
+}
+
+model SocialAccount {
+  id                String   @id @default(cuid())
+  creatorProfileId  String
+  platform          Platform
+  handle            String
+  verified          Boolean  @default(false)
+  verificationCode  String?
+  platformAccountId String?
+  createdAt         DateTime @default(now())
+  creatorProfile    CreatorProfile @relation(fields: [creatorProfileId], references: [id], onDelete: Cascade)
+  campaignApplications CampaignApplication[]
+  submissions       Submission[]
+  drafts            DraftSubmission[]
+
+  @@unique([platform, handle])
+  @@index([creatorProfileId, verified])
+}
+
+model SocialVerificationRequest {
+  id              String   @id @default(cuid())
+  userId          String
+  platform        Platform
+  handle          String
+  verificationCode String  @unique
+  status          SocialVerificationStatus @default(PENDING)
+  reviewedById    String?
+  createdAt       DateTime @default(now())
+  reviewedAt      DateTime?
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, createdAt])
+}
+
+model Brand {
+  id         String   @id @default(cuid())
+  name       String
+  slug       String   @unique
+  logo       String?
+  websites   String[] @default([])
+  verified   Boolean  @default(false)
+  rejectionReason String? @db.Text
+  reviewedAt DateTime?
+  reviewedById String?
+  ownerId    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  owner      User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  campaigns  Campaign[]
+  transactions Transaction[]
+  fundingRequests FundingRequest[]
+  members        BrandMember[]
+  bans           BrandBan[]
+
+  @@index([verified, name])
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  title            String
+  type             CampaignType
+  brief            String         @db.Text
+  rules            Json
+  category         String
+  platforms        Platform[]
+  requireVerifiedSocial Boolean @default(true)
+  paymentModel     CampaignPaymentModel @default(CPM)
+  flatAmountCents  Int?
+  flatMinimumViews Int?
+  retainerAmountCents Int?
+  retainerCycleDays Int?
+  minimumClipCents Int?
+  maximumClipCents Int?
+  platformRateCents Json?
+  platformFeeBps   Int @default(1000)
+  platformFeeCents Int @default(0)
+  modelLockedAt    DateTime?
+  draftApprovalRequired Boolean @default(false)
+  autoFlagThreshold Int @default(70)
+  reviewDeadlineHours Int @default(48)
+  budgetPausedByOverdue Boolean @default(false)
+  accessType       CampaignAccessType @default(OPEN)
+  inviteToken      String? @unique
+  applicationQuestions String[] @default([])
+  reviewMode       CampaignReviewMode @default(ADMIN)
+  trackFromSubmission Boolean @default(false)
+  earningsWindowDays Int @default(0)
+  earningPeriodDays Int @default(0)
+  holdDays         Int @default(0)
+  creatorFeeBps    Int @default(1000)
+  submissionWindowMinutes Int? @default(30)
+  languages        String[]       @default([])
+  regions          String[]       @default([])
+  payPer1kCents    Int
+  budgetCents      Int
+  spentCents       Int            @default(0)
+  status           CampaignStatus @default(DRAFT)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  thumbnail        String?
+  contentFolderUrl String?
+  entryViewsThreshold Int            @default(20000)
+  targetPrizePoolCents Int           @default(0)
+  fundedCents      Int              @default(0)
+  fundingConfirmedAt DateTime?
+  requirePostingOtp Boolean          @default(false)
+  postingInstructions String?       @db.Text
+  allowResubmission Boolean          @default(true)
+  finalChecksApprovedAt DateTime?
+  finalChecksApprovedById String?
+  finalizedAt      DateTime?
+  finalPoolCents   Int?
+  distributedCents Int?
+  qualifiedCreators Int?
+  leaderboardLockedAt DateTime?
+  termsReviewedAt DateTime?
+  termsReviewedById String?
+  brandId          String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  brand            Brand          @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  members          CampaignMember[]
+  submissions      Submission[]
+  fundingRequests  FundingRequest[]
+  milestones       CampaignMilestone[]
+  applications    CampaignApplication[]
+  postingOtps      PostingInstructionOtp[]
+  leaderboardEntries CampaignLeaderboardEntry[]
+  drafts           DraftSubmission[]
+
+  @@index([status, type, category])
+  @@index([status, payPer1kCents])
+  @@index([status, startsAt, endsAt])
+  @@index([brandId, status])
+}
+
+model CampaignMilestone {
+  id         String                @id @default(cuid())
+  campaignId String
+  type       CampaignMilestoneType
+  createdAt  DateTime              @default(now())
+  campaign   Campaign              @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, type])
+  @@index([type, createdAt])
+}
+
+model CampaignMember {
+  id         String       @id @default(cuid())
+  campaignId String
+  userId     String
+  status     MemberStatus @default(JOINED)
+  joinedAt   DateTime     @default(now())
+  campaign   Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, userId])
+  @@index([userId, status])
+}
+
+model CampaignApplication {
+  id              String   @id @default(cuid())
+  campaignId      String
+  userId          String
+  socialAccountId String
+  answers         Json
+  status          CampaignApplicationStatus @default(PENDING)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  campaign        Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user            User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Restrict)
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, status, createdAt])
+  @@index([userId, status])
+}
+
+model Submission {
+  id              String           @id @default(cuid())
+  campaignId      String
+  userId          String
+  platform        Platform
+  url             String           @unique
+  externalId      String?
+  status          SubmissionStatus @default(PENDING)
+  rejectionReason String?          @db.Text
+  flags           String[]         @default([])
+  lastViewSyncAt  DateTime?
+  nextViewSyncAt  DateTime?
+  viewSyncFailures Int              @default(0)
+  submittedAt     DateTime         @default(now())
+  baselineViews   Int              @default(0)
+  socialAccountId String?
+  appealStatus    SubmissionAppealStatus?
+  appealReason    String?          @db.Text
+  appealedAt      DateTime?
+  approvedAt      DateTime?
+  rejectedAt      DateTime?
+  parentSubmissionId String?
+  version         Int              @default(1)
+  otpReference    String?
+  botScore        Int?
+  botScoredAt     DateTime?
+  engagementRateBps Int?
+  viewCurve       Json?
+  payoutFrozen    Boolean          @default(false)
+  reviewDueAt     DateTime?
+  overdueAt       DateTime?
+  draftId         String?
+  updatedAt       DateTime         @updatedAt
+  campaign        Campaign         @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  socialAccount   SocialAccount?   @relation(fields: [socialAccountId], references: [id], onDelete: SetNull)
+  parentSubmission Submission?     @relation("SubmissionResubmissions", fields: [parentSubmissionId], references: [id], onDelete: SetNull)
+  resubmissions   Submission[]     @relation("SubmissionResubmissions")
+  snapshots       ViewSnapshot[]
+  earning         Earning?
+  feedback        SubmissionFeedback[]
+  draft           DraftSubmission? @relation(fields: [draftId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId, status, submittedAt])
+  @@index([parentSubmissionId])
+  @@index([userId, status, submittedAt])
+  @@index([platform, externalId])
+  @@index([status, nextViewSyncAt])
+  @@index([draftId])
+}
+
+model ViewSnapshot {
+  id           String     @id @default(cuid())
+  submissionId String
+  views        Int
+  capturedAt   DateTime   @default(now())
+  source       String     @default("MANUAL")
+  evidenceUrl  String?    @db.Text
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, capturedAt])
+  @@index([submissionId, capturedAt])
+}
+
+model Earning {
+  id           String       @id @default(cuid())
+  submissionId String       @unique
+  amountCents  Int
+  status       EarningStatus @default(PENDING)
+  calculatedAt DateTime     @default(now())
+  grossAmountCents Int?
+  feeAmountCents Int @default(0)
+  eligibleViews Int          @default(0)
+  qualified    Boolean       @default(false)
+  finalized    Boolean       @default(false)
+  phase        EarningPhase  @default(QUEUED)
+  settlesAt DateTime?
+  holdUntil DateTime?
+  roundEndsAt DateTime?
+  lockedAt DateTime?
+  walletCreditedAt DateTime?
+  feeBpsApplied Int @default(0)
+  reversedAt DateTime?
+  submission   Submission   @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  payoutAllocations PayoutAllocation[]
+  adjustments Transaction[]
+  walletEntries WalletEntry[]
+
+  @@index([status, calculatedAt])
+}
+
+model Payout {
+  id          String       @id @default(cuid())
+  userId      String
+  amountCents Int
+  feeCents    Int @default(0)
+  netAmountCents Int @default(0)
+  method      String       @default("MANUAL_BANK_TRANSFER")
+  payoutMethodId String?
+  status      PayoutStatus @default(REQUESTED)
+  reference   String?
+  requestedAt DateTime     @default(now())
+  walletDebitedAt DateTime?
+  processedAt DateTime?
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  payoutMethod PayoutMethod? @relation(fields: [payoutMethodId], references: [id], onDelete: SetNull)
+  allocations PayoutAllocation[]
+  transactions Transaction[]
+  walletEntries WalletEntry[]
+
+  @@index([status, requestedAt])
+  @@index([userId, status])
+}
+
+model PayoutAllocation {
+  id          String   @id @default(cuid())
+  payoutId    String
+  earningId   String
+  amountCents Int
+  createdAt   DateTime @default(now())
+  payout      Payout   @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  earning     Earning  @relation(fields: [earningId], references: [id], onDelete: Restrict)
+
+  @@unique([payoutId, earningId])
+  @@index([earningId, createdAt])
+}
+
+model Transaction {
+  id          String              @id @default(cuid())
+  brandId     String?
+  payoutId    String?  @unique
+  type        TransactionType
+  amountCents Int
+  provider    TransactionProvider @default(MANUAL_BANK_TRANSFER)
+  reference   String?
+  fundingRequestId String? @unique
+  userId      String?
+  earningId   String?
+  createdAt   DateTime            @default(now())
+  brand       Brand?              @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  payout      Payout?             @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  fundingRequest FundingRequest?  @relation(fields: [fundingRequestId], references: [id], onDelete: Restrict)
+  user        User?               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  earning     Earning?            @relation(fields: [earningId], references: [id], onDelete: Restrict)
+
+  @@index([brandId, createdAt])
+  @@index([payoutId, createdAt])
+  @@index([type, createdAt])
+  @@index([userId, createdAt])
+  @@index([earningId, createdAt])
+}
+
+model FundingRequest {
+  id          String               @id @default(cuid())
+  brandId     String
+  campaignId  String?
+  amountCents Int
+  status      FundingRequestStatus @default(REQUESTED)
+  reference   String?
+  adminNote   String?              @db.Text
+  requestedAt DateTime             @default(now())
+  processedAt DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  brand       Brand                @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  campaign    Campaign?            @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  transaction Transaction?
+
+  @@index([brandId, status, requestedAt])
+  @@index([campaignId, status])
+}
+
+model PostingInstructionOtp {
+  id         String    @id @default(cuid())
+  campaignId String
+  userId     String
+  codeHash   String
+  codePreview String?
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  issuedAt   DateTime  @default(now())
+  verifiedAt DateTime?
+  campaign   Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, userId])
+  @@index([userId, expiresAt])
+}
+
+model SubmissionFeedback {
+  id           String   @id @default(cuid())
+  submissionId String
+  actorId      String?
+  kind         String
+  note         String   @db.Text
+  createdAt    DateTime @default(now())
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  actor        User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([submissionId, createdAt])
+}
+
+model DraftSubmission {
+  id             String      @id @default(cuid())
+  campaignId     String
+  userId         String
+  socialAccountId String?
+  status         DraftStatus @default(PENDING)
+  version        Int         @default(1)
+  fileName       String
+  mimeType       String
+  sizeBytes      Int
+  fileData       Bytes
+  note           String?     @db.Text
+  reviewNote     String?     @db.Text
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  campaign       Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialAccount  SocialAccount? @relation(fields: [socialAccountId], references: [id], onDelete: SetNull)
+  reviewer       User?       @relation("DraftReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  submissions    Submission[]
+
+  @@index([campaignId, userId, status])
+  @@index([status, createdAt])
+}
+
+model BrandMember {
+  id        String    @id @default(cuid())
+  brandId   String
+  userId    String
+  role      BrandRole @default(MODERATOR)
+  createdAt DateTime  @default(now())
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([brandId, userId])
+  @@index([userId, role])
+}
+
+model BrandBan {
+  id           String   @id @default(cuid())
+  brandId      String
+  userId       String
+  reason       String   @db.Text
+  active       Boolean  @default(true)
+  createdById  String?
+  createdAt    DateTime @default(now())
+  brand        Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdBy    User?    @relation("BrandBanCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([brandId, userId])
+  @@index([brandId, active])
+}
+
+model CreatorWallet {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  availableCents Int     @default(0)
+  reservedCents Int      @default(0)
+  paidCents     Int      @default(0)
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries       WalletEntry[]
+}
+
+model WalletEntry {
+  id         String          @id @default(cuid())
+  walletId   String
+  userId     String
+  type       WalletEntryType
+  amountCents Int
+  reference  String?
+  earningId  String?
+  payoutId   String?
+  createdAt  DateTime        @default(now())
+  wallet     CreatorWallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  earning    Earning?        @relation(fields: [earningId], references: [id], onDelete: SetNull)
+  payout     Payout?         @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+
+  @@index([walletId, createdAt])
+  @@index([earningId])
+  @@index([payoutId])
+}
+
+model CampaignLeaderboardEntry {
+  id            String   @id @default(cuid())
+  campaignId    String
+  userId        String
+  rank          Int
+  eligibleViews Int
+  approvedClips Int
+  qualified     Boolean
+  amountCents   Int
+  createdAt     DateTime @default(now())
+  campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, userId])
+  @@unique([campaignId, rank])
+  @@index([campaignId, rank])
+}
+
+model Lead {
+  id           String      @id @default(cuid())
+  brandName    String
+  urls         String[]    @default([])
+  contactName  String
+  email        String
+  phone        String?
+  budgetRange  String?
+  goals        String?     @db.Text
+  message      String?     @db.Text
+  status       LeadStatus  @default(NEW)
+  source       String      @default("WEBSITE")
+  convertedBrandId String?  @unique
+  convertedUserId String?
+  convertedAt DateTime?
+  convertedById String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  messages     LeadMessage[]
+
+  @@index([status, createdAt])
+  @@index([email])
+}
+
+model LeadMessage {
+  id          String              @id @default(cuid())
+  leadId      String
+  direction   LeadMessageDirection
+  subject     String?
+  body        String              @db.Text
+  sentAt      DateTime?
+  aiGenerated Boolean             @default(false)
+  createdAt   DateTime             @default(now())
+  lead        Lead                 @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType @default(GENERAL)
+  title     String
+  body      String?          @db.Text
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model InboundEmailReceipt {
+  id        String   @id
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model LeadRateLimitBucket {
+  keyHash          String   @id
+  windowStartedAt  DateTime @default(now())
+  requestsInWindow Int      @default(0)
+
+  @@index([windowStartedAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+}
+
+model AgentApiKey {
+  id                  String   @id @default(cuid())
+  name                String
+  keyPrefix           String
+  keyHash             String   @unique
+  scopes              String[] @default([])
+  allowedIps          String[] @default([])
+  sandboxOnly         Boolean  @default(true)
+  rateWindowStartedAt DateTime @default(now())
+  requestsInWindow    Int      @default(0)
+  lastUsedAt          DateTime?
+  expiresAt           DateTime?
+  revokedAt           DateTime?
+  rotatedToId         String?
+  createdById         String
+  createdAt           DateTime @default(now())
+  createdBy           User     @relation("AgentKeyCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([revokedAt, expiresAt])
+  @@index([createdById, createdAt])
+}
+
+model AgentControl {
+  id          String   @id @default("global")
+  killSwitch  Boolean  @default(false)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AgentApproval {
+  id           String              @id @default(cuid())
+  apiKeyId     String
+  actionType   String
+  entityType   String
+  entityId     String?
+  input        Json
+  reasoning    String              @db.Text
+  status       AgentApprovalStatus @default(PENDING)
+  reviewedById String?
+  reviewNote   String?             @db.Text
+  expiresAt    DateTime?
+  createdAt    DateTime            @default(now())
+  decidedAt    DateTime?
+  reviewer     User?               @relation("AgentApprovalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([apiKeyId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model AgentNote {
+  id         String   @id @default(cuid())
+  entityType String
+  entityId   String
+  body       String   @db.Text
+  apiKeyId   String
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}
+
+model AgentArtifact {
+  id           String   @id @default(cuid())
+  artifactType String
+  title        String
+  content      Json
+  reasoning    String   @db.Text
+  apiKeyId     String
+  createdAt    DateTime @default(now())
+
+  @@index([artifactType, createdAt])
+}
+
+model AgentWebhookEndpoint {
+  id               String   @id @default(cuid())
+  name             String
+  url              String   @db.Text
+  secretCiphertext String   @db.Text
+  eventTypes       String[] @default([])
+  active           Boolean  @default(true)
+  createdById      String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  deliveries       AgentWebhookDelivery[]
+
+  @@index([active, createdAt])
+}
+
+model AgentWebhookDelivery {
+  id             String   @id @default(cuid())
+  endpointId     String
+  eventId        String
+  eventType      String
+  payload        Json
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now())
+  deliveredAt    DateTime?
+  lastStatusCode Int?
+  lastError      String?  @db.Text
+  createdAt      DateTime @default(now())
+  endpoint       AgentWebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@unique([endpointId, eventId])
+  @@index([deliveredAt, nextAttemptAt])
+}

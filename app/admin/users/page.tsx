@@ -1,0 +1,24 @@
+import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/authz";
+import { anonymizeUserAccount, changeUserRole, createBrandAndLink, linkBrandToUser, setUserSuspension, unlinkBrandFromUser } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminUsersPage() {
+  const currentAdmin = await requireRole("ADMIN");
+  const [users, counts] = await Promise.all([
+    prisma.user.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { ownedBrands: { select: { id: true, name: true, verified: true } }, _count: { select: { memberships: true, submissions: true, payouts: true } } } }),
+    prisma.user.groupBy({ by: ["role"], _count: { _all: true } }),
+  ]);
+  const assignableBrands = await prisma.brand.findMany({ where: { OR: [{ ownerId: null }, { ownerId: { in: users.map((user) => user.id) } }] }, orderBy: { name: "asc" }, select: { id: true, name: true, ownerId: true } });
+  return <main className="admin-page section-shell"><header className="admin-heading"><span className="section-kicker">ACCOUNT DIRECTORY</span><h1>People behind<br /><span className="blue-text">the work.</span></h1><p>Review account roles, linked brand profiles, suspension, and privacy requests. Every account change is recorded in the admin audit log.</p></header><div className="admin-inline-stats">{counts.map((item) => <span key={item.role}>{item.role.toLowerCase()}: {item._count._all}</span>)}</div>
+    {users.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>User</th><th>Role / state</th><th>Brand profiles</th><th>Joined campaigns</th><th>Submissions</th><th>Payouts</th><th>Joined</th><th>Admin controls</th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td><strong>{user.name ?? "Unnamed user"}</strong><small>{user.email ?? "No email"}</small></td><td><span className="brand-campaign-status">{user.role}</span><small>{user.suspendedAt ? "Suspended" : "Active"}</small></td><td>{user.ownedBrands.length ? user.ownedBrands.map((brand) => <span className="admin-table-brand" key={brand.id}>{brand.name} · {brand.verified ? "verified" : "review"}<form action={unlinkBrandFromUser}><input type="hidden" name="userId" value={user.id} /><input type="hidden" name="brandId" value={brand.id} /><button className="text-link" disabled={user.id === currentAdmin.id || user.role === "ADMIN"}>Unlink</button></form></span>) : "—"}</td><td>{user._count.memberships}</td><td>{user._count.submissions}</td><td>{user._count.payouts}</td><td>{user.createdAt.toLocaleDateString()}</td><td><div className="admin-user-controls">
+      {user.id !== currentAdmin.id && user.role !== "ADMIN" && <>
+        <form action={changeUserRole}><input type="hidden" name="userId" value={user.id} /><label className="sr-only" htmlFor={`role-${user.id}`}>Account role</label><select id={`role-${user.id}`} name="role" defaultValue={user.role}><option value="CREATOR">Creator</option><option value="BRAND">Brand</option></select><button className="button button-secondary button-small">Save role</button></form>
+        <form action={linkBrandToUser}><input type="hidden" name="userId" value={user.id} /><label className="sr-only" htmlFor={`brand-${user.id}`}>Link a brand profile</label><select id={`brand-${user.id}`} name="brandId" required defaultValue=""><option value="" disabled>Link brand…</option>{assignableBrands.filter((brand) => !brand.ownerId || brand.ownerId === user.id).map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select><button className="button button-secondary button-small">Link</button></form>
+        <form action={createBrandAndLink}><input type="hidden" name="userId" value={user.id} /><label>New brand<input name="name" required minLength={2} maxLength={100} placeholder="Brand name" /></label><label>Website<input name="website" type="url" placeholder="https://example.com" /></label><button className="button button-small">Create & link</button></form>
+        <form action={setUserSuspension}><input type="hidden" name="userId" value={user.id} /><button className="button button-secondary button-small" name="action" value={user.suspendedAt ? "UNSUSPEND" : "SUSPEND"}>{user.suspendedAt ? "Unsuspend" : "Suspend"}</button></form>
+        <details><summary>Anonymize account</summary><p>This removes sign-in and profile details while retaining financial history, campaign records, and audit integrity.</p><form action={anonymizeUserAccount}><input type="hidden" name="userId" value={user.id} /><label>Type {user.email ?? "DELETE"} to confirm<input name="confirmation" required autoComplete="off" /></label><button className="button button-secondary button-small">Anonymize</button></form></details>
+      </>}
+    </div></td></tr>)}</tbody></table></div> : <div className="admin-empty"><h2>No accounts yet.</h2></div>}</main>;
+}

@@ -1,0 +1,12 @@
+import { campaignPoolCents } from "@/lib/campaign-economics";
+import { formatPkr } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
+import { changeCampaignAdminState } from "@/app/admin/actions";
+
+export const dynamic = "force-dynamic";
+const money = (cents: number) => formatPkr(cents);
+
+export default async function AdminCampaignsPage() {
+  const campaigns = await prisma.campaign.findMany({ orderBy: { updatedAt: "desc" }, take: 100, include: { brand: { select: { name: true, verified: true } }, _count: { select: { members: true, submissions: true } } } });
+  return <main className="admin-page section-shell"><header className="admin-heading"><span className="section-kicker">CAMPAIGN DIRECTORY</span><h1>Every brief,<br /><span className="blue-text">in view.</span></h1><p>Track campaign state, approved spend and creator activity. Admin pause, resume and completion decisions require a reason and create an audit entry.</p></header>{campaigns.length ? <div className="admin-card-list">{campaigns.map((campaign) => <article className="admin-review-card" key={campaign.id}><div><span className={`brand-campaign-status campaign-${campaign.status.toLowerCase()}`}>{campaign.status.replaceAll("_", " ")}</span><h3>{campaign.title}</h3><p>{campaign.brand.name} · {campaign.category} · {campaign.type}</p><small>{money(campaign.spentCents)} distributed / {money(campaignPoolCents(campaign))} prize pool · {campaign._count.members} creators · {campaign._count.submissions} submissions · {campaign.brand.verified ? "brand verified" : "brand unverified"}</small></div><div><a className="text-link" href={`/campaigns/${campaign.slug}`}>Open public page ↗</a>{["ACTIVE", "PAUSED"].includes(campaign.status) && <form action={changeCampaignAdminState} className="admin-campaign-state-form"><input type="hidden" name="campaignId" value={campaign.id} /><label>Reason<input name="reason" required minLength={3} maxLength={500} /></label>{campaign.status === "ACTIVE" ? <button className="button button-secondary button-small" name="action" value="PAUSE">Pause</button> : <button className="button button-secondary button-small" name="action" value="RESUME" disabled={(campaignPoolCents(campaign) > 0 && campaign.spentCents >= campaignPoolCents(campaign)) || Boolean(campaign.endsAt && campaign.endsAt <= new Date())}>Resume</button>}<button className="button button-small" name="action" value="COMPLETE">Complete campaign</button></form>}</div></article>)}</div> : <div className="admin-empty"><h2>No campaigns found.</h2></div>}</main>;
+}

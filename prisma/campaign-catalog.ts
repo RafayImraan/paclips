@@ -1,0 +1,31 @@
+export type CampaignCatalogEntry = {
+  brandName: string;
+  brandSlug: string;
+  title: string;
+  type: "CLIPPING" | "UGC";
+  category: string;
+  brief: string;
+  payPer1kCents: number;
+  budgetCents: number;
+  spentCents: number;
+  platforms: readonly ("TIKTOK" | "INSTAGRAM" | "YOUTUBE")[];
+  languages: readonly string[];
+  regions: readonly string[];
+  thumbnail: string;
+};
+
+/** Fictional PACLIPS demo campaigns. Structure is inspired by public creator-marketplace listings. */
+export const campaignCatalog = [
+  { brandName: "Northstar Coffee", brandSlug: "northstar-coffee", title: "The first sip ritual", type: "UGC", category: "Lifestyle", brief: "Make a short, original morning-routine story featuring a fictional coffee blend. Keep the product moment natural and disclose the partnership.", payPer1kCents: 150, budgetCents: 850_000, spentCents: 248_500, platforms: ["TIKTOK", "INSTAGRAM"], languages: ["English"], regions: ["United States", "Canada"], thumbnail: "/images/campaign-1.svg" },
+  { brandName: "Morrow Audio", brandSlug: "morrow-audio", title: "Soundtrack your focus", type: "CLIPPING", category: "Tech", brief: "Cut an original short-form edit around a focus playlist and everyday listening. Use only the fictional campaign assets supplied in the brief.", payPer1kCents: 200, budgetCents: 1_200_000, spentCents: 534_000, platforms: ["TIKTOK", "YOUTUBE"], languages: ["English"], regions: ["Global"], thumbnail: "/images/campaign-2.svg" },
+  { brandName: "Fieldwork Supply", brandSlug: "fieldwork-supply", title: "Made for the long way", type: "UGC", category: "Outdoors", brief: "Create a field-note style video about a low-key day outside. Show practical details, honest reactions, and the fictional gear naturally in use.", payPer1kCents: 125, budgetCents: 640_000, spentCents: 192_000, platforms: ["INSTAGRAM", "YOUTUBE"], languages: ["English"], regions: ["United States"], thumbnail: "/images/campaign-3.svg" },
+  { brandName: "Lumen Skin", brandSlug: "lumen-skin", title: "A routine in three steps", type: "UGC", category: "Beauty", brief: "Share a simple three-step skincare routine using fictional products. Avoid medical claims and include clear sponsored-content disclosure.", payPer1kCents: 250, budgetCents: 1_000_000, spentCents: 417_500, platforms: ["TIKTOK", "INSTAGRAM", "YOUTUBE"], languages: ["English"], regions: ["United States", "United Kingdom"], thumbnail: "/images/campaign-4.svg" },
+  { brandName: "Goodland Foods", brandSlug: "goodland-foods", title: "The five-minute flavor fix", type: "CLIPPING", category: "Food", brief: "Edit a quick recipe idea with a clear opening hook and a satisfying final plate. Use the fictional product assets included with the campaign.", payPer1kCents: 100, budgetCents: 525_000, spentCents: 368_000, platforms: ["TIKTOK", "INSTAGRAM"], languages: ["English", "Spanish"], regions: ["United States"], thumbnail: "/images/campaign-5.svg" },
+  { brandName: "Tidal Run Club", brandSlug: "tidal-run-club", title: "Your pace, your place", type: "UGC", category: "Fitness", brief: "Tell a personal, encouraging story about finding a comfortable running pace. Keep claims about health and performance factual and modest.", payPer1kCents: 175, budgetCents: 725_000, spentCents: 126_000, platforms: ["INSTAGRAM", "YOUTUBE"], languages: ["English"], regions: ["Global"], thumbnail: "/images/campaign-6.svg" },
+  { brandName: "Common Thread", brandSlug: "common-thread", title: "One piece, three looks", type: "UGC", category: "Fashion", brief: "Style one fictional wardrobe staple three ways. Show each look clearly and add your own practical styling tip.", payPer1kCents: 225, budgetCents: 900_000, spentCents: 603_000, platforms: ["TIKTOK", "INSTAGRAM"], languages: ["English"], regions: ["United States", "Canada", "United Kingdom"], thumbnail: "/images/campaign-7.svg" },
+  { brandName: "Juniper Home", brandSlug: "juniper-home", title: "A little room reset", type: "CLIPPING", category: "Home", brief: "Create a before-and-after room refresh with a calm, useful voiceover. Feature the fictional home collection without implying sponsored claims are personal facts.", payPer1kCents: 125, budgetCents: 480_000, spentCents: 81_500, platforms: ["YOUTUBE", "INSTAGRAM"], languages: ["English"], regions: ["United States"], thumbnail: "/images/campaign-8.svg" },
+  { brandName: "Daybreak Studio", brandSlug: "daybreak-studio", title: "Learn one useful thing", type: "CLIPPING", category: "Education", brief: "Turn one supplied learning tip into a clear, accessible short video. Add captions and keep the explanation accurate and easy to follow.", payPer1kCents: 75, budgetCents: 350_000, spentCents: 214_000, platforms: ["TIKTOK", "YOUTUBE"], languages: ["English", "French"], regions: ["Global"], thumbnail: "/images/campaign-9.svg" },
+  { brandName: "Orbit Mobile", brandSlug: "orbit-mobile", title: "Small tools, big day", type: "UGC", category: "Tech", brief: "Show three everyday ways a fictional mobile app can help organize a busy day. Do not show personal information or make unsupported claims.", payPer1kCents: 300, budgetCents: 1_500_000, spentCents: 722_500, platforms: ["TIKTOK", "INSTAGRAM", "YOUTUBE"], languages: ["English"], regions: ["United States", "Canada"], thumbnail: "/images/campaign-10.svg" },
+  { brandName: "Brightside Market", brandSlug: "brightside-market", title: "The neighborhood find", type: "CLIPPING", category: "Retail", brief: "Make a friendly discovery video about a fictional neighborhood market and a few everyday finds. Keep the tone warm and the price details accurate to the supplied assets.", payPer1kCents: 100, budgetCents: 600_000, spentCents: 491_000, platforms: ["INSTAGRAM", "YOUTUBE"], languages: ["English", "Spanish"], regions: ["United States"], thumbnail: "/images/campaign-11.svg" },
+  { brandName: "Soft Focus Films", brandSlug: "soft-focus-films", title: "A scene worth sharing", type: "CLIPPING", category: "Entertainment", brief: "Create an original reaction or commentary edit using only the fictional film assets and rights-cleared excerpts provided in this demo brief.", payPer1kCents: 200, budgetCents: 1_100_000, spentCents: 867_500, platforms: ["TIKTOK", "YOUTUBE"], languages: ["English"], regions: ["Global"], thumbnail: "/images/campaign-12.svg" },
+] as const satisfies readonly CampaignCatalogEntry[];

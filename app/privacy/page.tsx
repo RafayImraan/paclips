@@ -1,0 +1,10 @@
+import type { Metadata } from "next";
+import { LegalPage, type LegalSection } from "@/components/legal/LegalPage";
+export const metadata: Metadata = { title: "Privacy notice", description: "How PACLIPS handles account, campaign, and inquiry information.", alternates: { canonical: "/privacy" } };
+const sections: LegalSection[] = [
+  { heading: "Information we use", paragraphs: ["PACLIPS may process account details such as your name, email, role, creator profile, social account links, campaign participation, submissions, view snapshots, earnings, payout requests, and messages you send to the team.", "For brand inquiries, we use business and contact details to respond, assess the request, and manage a potential campaign. Authentication providers may share information needed to sign you in."] },
+  { heading: "How information is used", paragraphs: ["We use information to operate accounts, match creators and campaigns, review submissions, calculate and display campaign activity, prevent abuse, respond to requests, and maintain service security. Hosting, database, authentication, and email providers may process information to perform these tasks."] },
+  { heading: "Retention, security, and choices", paragraphs: ["Information is retained as needed to provide the service, maintain required business records, resolve disputes, and meet legal obligations. Reasonable safeguards are used, but no online service can promise absolute security.", "You may ask to access, correct, export, or delete your information using the Contact page. Some records may need to be retained for security, accounting, disputes, or legal obligations. This notice will be updated when data practices, processors, or legal requirements change."] },
+  { heading: "Cookies and analytics", paragraphs: ["Sign-in and security may rely on essential browser storage. This notice does not describe an analytics or advertising-cookie provider. It will be updated if such tools are added."] },
+];
+export default function PrivacyPage() { return <LegalPage title="Privacy notice" description="How PACLIPS handles account, campaign, and inquiry information." sections={sections} />; }

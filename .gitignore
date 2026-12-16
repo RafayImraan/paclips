@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.next-qa/
+out/
+coverage/
+playwright-report/
+test-results/
+qa/results/
+data/content-rewards-public.json
+generated/prisma/
+*.log
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts

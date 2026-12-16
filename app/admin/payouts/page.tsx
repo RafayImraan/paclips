@@ -1,0 +1,21 @@
+import { processPayout } from "@/app/admin/actions";
+import { formatPkr } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
+import { decryptPayoutDetails, payoutMethodLabel } from "@/server/payments/payout-methods";
+
+export const dynamic = "force-dynamic";
+const money = (cents: number) => formatPkr(cents);
+
+export default async function AdminPayoutsPage() {
+  const payouts = await prisma.payout.findMany({ orderBy: { requestedAt: "desc" }, take: 100, include: { user: { select: { name: true, email: true, country: true } }, payoutMethod: { select: { label: true, provider: true, maskedDetails: true, encryptedDetails: true } }, transactions: { select: { id: true, reference: true, createdAt: true } } } });
+  const requested = payouts.filter((p) => p.status === "REQUESTED").length;
+  const approved = payouts.filter((p) => p.status === "APPROVED").length;
+  return <main className="admin-page section-shell"><header className="admin-heading"><span className="section-kicker">MANUAL CREATOR PAYOUTS</span><h1>Pay creators<br /><span className="blue-text">with a clear trail.</span></h1><p>Approve payout requests, export a batch, then record the transfer reference after it is sent.</p><a className="button button-small" href="/api/admin/payouts">Export payout CSV</a></header>
+    <div className="admin-inline-stats"><span>{requested} requested</span><span>{approved} approved and awaiting transfer</span><span>Manual bank transfer</span></div>
+    <section className="admin-queue-section"><div className="admin-section-heading"><div><span className="section-kicker">PAYOUT QUEUE</span><h2>Recent payout requests <b>{payouts.length}</b></h2></div></div>{payouts.length ? <div className="admin-card-list">{payouts.map((payout) => {
+      let privateDetails = "Encrypted payout destination is unavailable; check the configured encryption key.";
+      if (payout.payoutMethod) { try { privateDetails = Object.entries(decryptPayoutDetails(payout.payoutMethod.encryptedDetails)).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(" · "); } catch { /* Never expose ciphertext or raw errors. */ } }
+      return <article className="admin-review-card" key={payout.id}><div><span className={`brand-campaign-status ${payout.status === "PAID" ? "campaign-active" : payout.status === "REJECTED" ? "request-rejected" : "request-requested"}`}>{payout.status.toLowerCase()}</span><h3>{payout.user.name ?? "Creator"}</h3><p>{payout.user.email ?? "No email"} · {payout.user.country ?? "Country not set"}</p><small>{money(payout.amountCents)} gross · {money(payout.feeCents)} fee · {money(payout.netAmountCents || payout.amountCents - payout.feeCents)} net · {payout.method.replaceAll("_", " ")} · requested {payout.requestedAt.toLocaleDateString()}</small><small>{payout.payoutMethod ? `${payout.payoutMethod.label} · ${payout.payoutMethod.maskedDetails} · ${payoutMethodLabel(payout.payoutMethod.provider)}` : "Legacy payout method (no saved secure destination)"}</small>{payout.payoutMethod && <details><summary>Private transfer destination</summary><p>{privateDetails}</p></details>}{payout.transactions[0] && <small>Paid reference: {payout.transactions[0].reference ?? "Not supplied"} · {payout.transactions[0].createdAt.toLocaleDateString()}</small>}</div><form action={processPayout} className="admin-payout-form"><input type="hidden" name="payoutId" value={payout.id} />{payout.status === "REQUESTED" && <button className="button button-small" name="decision" value="APPROVE">Approve payout</button>}{["REQUESTED", "APPROVED"].includes(payout.status) && <><label>Internal note<input name="note" maxLength={500} placeholder="Optional note" /></label><button className="button button-secondary button-small" name="decision" value="REJECT">Reject</button></>}{payout.status === "APPROVED" && <><label>Transfer reference<input name="reference" required minLength={2} maxLength={120} /></label><button className="button button-small" name="decision" value="PAID">Mark transfer paid</button></>}{payout.status === "PAID" && <span className="admin-muted">Transfer recorded</span>}</form></article>;
+    })}</div> : <div className="admin-empty"><h3>No payout requests yet.</h3><p>Creator requests will appear here. Payouts use manual transfer at launch.</p></div>}</section>
+  </main>;
+}
