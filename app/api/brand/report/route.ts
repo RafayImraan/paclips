@@ -20,7 +20,7 @@ export async function GET() {
       brand: {
         OR: [
           { ownerId: user.id },
-          { members: { some: { userId: user.id, role: "ADMIN" } } },
+          { members: { some: { userId: user.id, role: { in: ["ADMIN", "MODERATOR"] } } } },
         ],
       },
     },

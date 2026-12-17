@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { BrandInquiryTrigger } from "@/components/leads/BrandInquiryDialog";
 import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
@@ -6,7 +7,7 @@ import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 export const metadata = {
   title: "For Brands — Creator-Led Short-Form Distribution in Pakistan",
   description:
-    "Launch high-volume short-form Reels, TikTok, and YouTube Shorts campaigns with vetted Pakistani creators. Human QA moderation, Do/Don't brand safety, and verified view reporting.",
+    "Plan short-form Reels, TikTok, and YouTube Shorts campaigns with clear creator briefs, human QA moderation, brand-safety rules, and verified view snapshots.",
   alternates: { canonical: "/for-brands" },
 };
 
@@ -38,7 +39,7 @@ export default function ForBrandsPage() {
               <span className="serif-italic" style={{ color: "var(--yellow)" }}>One brief.</span>
             </h1>
             <p style={{ marginTop: 16, color: "rgba(255,255,255,0.78)", maxWidth: "50ch", fontSize: 17 }}>
-              Put your product into Pakistani creator feeds across Instagram Reels, TikTok, and YouTube Shorts—with human QA moderation and verifiable post URLs.
+              Build a creator-led short-form campaign across Instagram Reels, TikTok, and YouTube Shorts—with human QA moderation and verifiable post URLs.
             </p>
             <div className="ed-hero-ctas" style={{ marginTop: 26 }}>
               <BrandInquiryTrigger className="ed-btn ed-btn-yellow" aria-label="Promote your brand" data-magnetic>
@@ -53,17 +54,17 @@ export default function ForBrandsPage() {
           <div className="ed-aside-rule-dark ed-aside-stack">
             <div><span className="ed-label" style={{ color: "rgba(255,255,255,0.5)" }}>CHANNELS</span><div className="mono" style={{ fontWeight: 700, color: "#fff", marginTop: 3 }}>Instagram · TikTok · YouTube</div></div>
             <div><span className="ed-label" style={{ color: "rgba(255,255,255,0.5)" }}>PUBLISHING</span><div className="mono" style={{ fontWeight: 700, color: "#fff", marginTop: 3 }}>Creator-owned accounts</div></div>
-            <div><span className="ed-label" style={{ color: "rgba(255,255,255,0.5)" }}>MODERATION</span><div className="mono" style={{ fontWeight: 700, color: "var(--yellow)", marginTop: 3 }}>Human QA (28–48h)</div></div>
-            <div><span className="ed-label" style={{ color: "rgba(255,255,255,0.5)" }}>REPORTING</span><div className="mono" style={{ fontWeight: 700, color: "#fff", marginTop: 3 }}>Live URLs &amp; tracked views</div></div>
+            <div><span className="ed-label" style={{ color: "rgba(255,255,255,0.5)" }}>REVIEW MODE</span><div className="mono" style={{ fontWeight: 700, color: "var(--yellow)", marginTop: 3 }}>Set per campaign</div></div>
+            <div><span className="ed-label" style={{ color: "rgba(255,255,255,0.5)" }}>REPORTING</span><div className="mono" style={{ fontWeight: 700, color: "#fff", marginTop: 3 }}>Live URLs &amp; verified view snapshots</div></div>
           </div>
         </div>
       </section>
 
       <section className="ed-strip-band" aria-label="Brand campaign showcase">
         <div className="ed-wrap ed-photo-strip">
-          <figure><img src="/images/campaigns/pulse-audio.jpg" alt="Consumer electronics drop" loading="lazy" /><figcaption className="mono">TECH · UGC · 98 CREATORS</figcaption></figure>
-          <figure><img src="/images/campaigns/noor-botanicals.jpg" alt="Skincare editorial drop" loading="lazy" /><figcaption className="mono">BEAUTY · UGC · 64 CREATORS</figcaption></figure>
-          <figure><img src="/images/campaigns/finpay-wallet.jpg" alt="Fintech campaign" loading="lazy" /><figcaption className="mono">FINTECH · REELS &amp; SHORTS</figcaption></figure>
+          <figure><Image src="/images/campaigns/pulse-audio.jpg" alt="Illustrative consumer electronics campaign visual" width={600} height={450} sizes="(max-width: 700px) 100vw, 33vw" unoptimized loading="lazy" /><figcaption className="mono">TECH · UGC FORMAT</figcaption></figure>
+          <figure><Image src="/images/campaigns/noor-botanicals.jpg" alt="Illustrative skincare campaign visual" width={600} height={450} sizes="(max-width: 700px) 100vw, 33vw" unoptimized loading="lazy" /><figcaption className="mono">BEAUTY · UGC FORMAT</figcaption></figure>
+          <figure><Image src="/images/campaigns/finpay-wallet.jpg" alt="Illustrative fintech campaign visual" width={600} height={450} sizes="(max-width: 700px) 100vw, 33vw" unoptimized loading="lazy" /><figcaption className="mono">FINTECH · REELS &amp; SHORTS FORMAT</figcaption></figure>
         </div>
       </section>
 
@@ -83,7 +84,7 @@ export default function ForBrandsPage() {
             </div>
             <div className="ed-index-row">
               <span className="ed-index-num">02</span>
-              <div><h3>Lock Do/Don&apos;t guardrails</h3><p>Confirm eligible platforms, approved source footage, disclosure rules, prize pool, and 20,000-view threshold.</p></div>
+              <div><h3>Lock Do/Don&apos;t guardrails</h3><p>Confirm platforms, any supplied source footage, disclosure rules, funded pool, creator fee, and the campaign-specific view threshold.</p></div>
             </div>
             <div className="ed-index-row">
               <span className="ed-index-num">03</span>

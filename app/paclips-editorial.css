@@ -974,6 +974,8 @@ img, video, svg { display: block; max-width: 100%; }
   font-weight: 700;
   color: var(--ink);
 }
+.ed-card-fee { grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid var(--rule); }
+.ed-card-ledger .ed-card-fee strong { font-size: 13px; }
 .ed-pool-hairline {
   margin-top: 10px;
   height: 2px;
@@ -1754,7 +1756,7 @@ img, video, svg { display: block; max-width: 100%; }
   padding: 12px 14px;
   border: 1px solid var(--rule);
   border-radius: 4px;
-  background: var(--paper-2);
+  background: var(--paper-alt);
 }
 .inquiry-optional-details > summary {
   cursor: pointer;

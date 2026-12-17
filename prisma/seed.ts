@@ -6,6 +6,12 @@ import { campaignCatalog } from "./campaign-catalog";
 
 const connectionString =
   process.env.DATABASE_URL ?? "postgresql://party:party@127.0.0.1:5432/party?schema=public";
+const databaseHost = new URL(connectionString).hostname;
+const localDatabase = ["localhost", "127.0.0.1", "::1"].includes(databaseHost);
+if (process.env.NODE_ENV === "production" || process.env.DB_ENVIRONMENT === "production" || (!localDatabase && process.env.DB_ENVIRONMENT !== "qa")) {
+  throw new Error("The demo seed is disabled for production and unspecified remote databases. Use a local database or explicitly labeled QA environment.");
+}
+
 const pool = new Pool({ connectionString });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 
@@ -36,9 +42,6 @@ const configuredBrandEmails = (process.env.SEED_BRAND_EMAILS ?? "").split(",").m
 const brandAccounts = brandAccountNames.map((name, index) => [name, configuredBrandEmails[index] ?? `brand${index + 1}@party.test`] as const);
 const demoCampaignStatus = process.env.DB_ENVIRONMENT === "qa" ? "ACTIVE" : "PAUSED";
 
-if (configuredAdminEmails.length && process.env.NODE_ENV === "production") {
-  throw new Error("SEED_ADMIN_EMAILS is development-only and cannot be used when NODE_ENV=production.");
-}
 if (configuredAdminEmails.length > 3) {
   throw new Error("SEED_ADMIN_EMAILS accepts at most three comma-separated email addresses.");
 }

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl } from "@/lib/seo";
+import { isCampaignReadyForCreators } from "@/lib/campaign-economics";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +26,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       prisma.campaign.findMany({
         where: {
           status: "ACTIVE",
+          fundingConfirmedAt: { not: null },
+          termsReviewedAt: { not: null },
           accessType: { not: "PRIVATE" },
           brand: { slug: { not: { startsWith: "admin-qa-" } } },
+          NOT: { brand: { slug: "paclips-house" } },
         },
-        select: { slug: true, updatedAt: true },
+        select: { slug: true, updatedAt: true, fundingConfirmedAt: true, termsReviewedAt: true, targetPrizePoolCents: true, budgetCents: true, fundedCents: true },
         orderBy: { updatedAt: "desc" },
         take: 5000,
       }),
@@ -44,7 +48,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     ]);
 
-    const campaignRoutes: MetadataRoute.Sitemap = campaigns.map((campaign) => ({
+    const campaignRoutes: MetadataRoute.Sitemap = campaigns.filter(isCampaignReadyForCreators).map((campaign) => ({
       url: absoluteUrl(`/campaigns/${campaign.slug}`),
       lastModified: campaign.updatedAt,
       changeFrequency: "daily",

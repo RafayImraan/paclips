@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "PACLIPS — Paid Short-Form Creator Campaigns",
     short_name: "PACLIPS",
     description:
-      "Paid short-form clipping and UGC campaigns in Pakistan across Instagram Reels, TikTok, and YouTube Shorts with 0% creator fee.",
+      "Funded short-form clipping and UGC campaigns in Pakistan. Campaign fees and payout terms are shown on each brief.",
     start_url: "/",
     display: "standalone",
     background_color: "#f4f2ec",

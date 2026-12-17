@@ -12,9 +12,20 @@ function validProductionUrl(value: string) {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:") return false;
-    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return false;
+    if (["localhost", "127.0.0.1", "::1"].includes(url.hostname)) return false;
     if (isPlaceholderDomain(url.hostname)) return false;
     return true;
+  } catch {
+    return false;
+  }
+}
+
+function validProductionDatabaseUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return ["postgres:", "postgresql:"].includes(url.protocol) &&
+      !["localhost", "127.0.0.1", "::1"].includes(url.hostname) &&
+      !isPlaceholderDomain(url.hostname);
   } catch {
     return false;
   }
@@ -40,14 +51,28 @@ export function missingRequiredEnvironmentVariables(
   const siteUrl = variables.NEXT_PUBLIC_SITE_URL?.trim();
   if (siteUrl && !validProductionUrl(siteUrl) && !allowInsecure) missing.push("NEXT_PUBLIC_SITE_URL (real https URL)");
 
+  const databaseUrl = variables.DATABASE_URL?.trim();
+  if (databaseUrl && !validProductionDatabaseUrl(databaseUrl)) {
+    missing.push("DATABASE_URL (real remote PostgreSQL URL)");
+  }
+
+  const authSecret = variables.AUTH_SECRET?.trim();
+  if (authSecret && (authSecret.length < 32 || /example|change[-_ ]?me|placeholder/i.test(authSecret))) {
+    missing.push("AUTH_SECRET (at least 32 non-placeholder characters)");
+  }
+
   const contactEmail = variables.NEXT_PUBLIC_CONTACT_EMAIL?.trim();
-  if (contactEmail && isPlaceholderEmail(contactEmail)) {
+  if (contactEmail && (isPlaceholderEmail(contactEmail) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail))) {
     missing.push("NEXT_PUBLIC_CONTACT_EMAIL (real monitored address)");
   }
 
   const payoutKey = variables.PAYOUT_METHOD_ENCRYPTION_KEY?.trim();
   if (payoutKey && !validPayoutKey(payoutKey)) {
     missing.push("PAYOUT_METHOD_ENCRYPTION_KEY (32-byte base64 key)");
+  }
+
+  if (!variables.CRON_SECRET?.trim() && !variables.CAMPAIGN_MAINTENANCE_SECRET?.trim()) {
+    missing.push("CRON_SECRET or CAMPAIGN_MAINTENANCE_SECRET");
   }
 
   const googleConfigured = Boolean(variables.AUTH_GOOGLE_ID?.trim() && variables.AUTH_GOOGLE_SECRET?.trim());

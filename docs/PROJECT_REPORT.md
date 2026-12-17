@@ -304,7 +304,7 @@ Per the owner's instruction, no commands were run. The Prisma migration has not 
 
 ## Content Rewards-style marketplace parity update (2026-11-18)
 
-The follow-up implementation extends campaigns while keeping legacy campaigns on the existing open, CPM, PACLIPS-admin-reviewed path. New campaign values default to no per-clip minimum/cap, no baseline, no view window, no earning period/hold, and a 0% creator fee. These are source changes only; the additional migration `prisma/migrations/20261118120000_campaign_rules_parity/migration.sql` is not applied.
+Campaign workflows support campaign-specific review modes, access rules, payment models, view windows, holds, and creator fees. New campaigns default to 0% creator fee; any nonzero fee is disclosed on the campaign brief and in the creator dashboard. Apply checked-in migrations with `npm run db:deploy` before release; migration state must be verified per environment.
 
 ### Campaign setup, access and discovery
 

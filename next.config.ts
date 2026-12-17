@@ -21,7 +21,7 @@ const securityHeaders = [
             "base-uri 'self'",
             "form-action 'self'",
             "frame-ancestors 'none'",
-            "frame-src 'none'",
+            "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
             "object-src 'none'",
             "img-src 'self' data: blob: https:",
             "media-src 'self' blob: https:",

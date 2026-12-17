@@ -29,8 +29,8 @@ export function CampaignWizard({ brands }: { brands: BrandChoice[] }) {
     platforms: ["TIKTOK", "INSTAGRAM"], languages: "English", regions: "", startsAt: "", endsAt: "",
     contentFolderUrl: "", thumbnail: "", requireVerifiedSocial: true, paymentModel: "CPM", flatAmount: "", flatMinimumViews: "0", retainerAmount: "", retainerCycleDays: "30", minimumClip: "", maximumClip: "",
     rateTikTok: "", rateInstagram: "", rateYouTube: "", accessType: "OPEN", applicationQuestions: "", reviewMode: "ADMIN", trackFromSubmission: false,
-    earningsWindowDays: "0", earningPeriodDays: "7", holdDays: "3", creatorFeePercent: "10", submissionWindowMinutes: "30",
-    draftApprovalRequired: true, autoFlagThreshold: "70", reviewDeadlineHours: "48",
+    earningsWindowDays: "0", earningPeriodDays: "7", holdDays: "3", creatorFeePercent: "0", submissionWindowMinutes: "30",
+    draftApprovalRequired: false, autoFlagThreshold: "70", reviewDeadlineHours: "48",
   });
   const [state, action, pending] = useActionState(createCampaign, initialState);
   const change = (key: keyof CampaignDraft, value: string) => setDraft((current) => ({ ...current, [key]: value }));

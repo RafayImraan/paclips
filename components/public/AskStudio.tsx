@@ -26,7 +26,7 @@ type Exchange = {
 const MODES: readonly { id: AssistantMode; label: string; hint: string }[] = [
   { id: "creator", label: "Creator", hint: "Briefs, posting & views" },
   { id: "brand", label: "Brand", hint: "Distribution & budgets" },
-  { id: "rules", label: "Rules & Payouts", hint: "20K split, QA & PKR" },
+  { id: "rules", label: "Rules & Payouts", hint: "Fees, review & PKR" }
 ];
 
 export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
@@ -85,7 +85,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
               Ask <span className="serif-italic" style={{ color: "var(--yellow)" }}>PACLIPS.</span>
             </h1>
             <p className="ask-subtitle">
-              Instant, rule-verified answers in English or Roman Urdu—covering active briefs, 20,000-view prize pools, QA turnaround, and brand distribution.
+              Rule-verified answers in English or Roman Urdu—covering funded briefs, campaign-specific fees and thresholds, review modes, and brand workflows.
             </p>
           </div>
 
@@ -162,15 +162,15 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
             <div className="ask-rail-facts">
               <div>
                 <small>QUALIFICATION</small>
-                <strong className="mono">20,000+ views</strong>
+                <strong className="mono">Per campaign brief</strong>
               </div>
               <div>
                 <small>QA TURNAROUND</small>
-                <strong className="mono">28–48 hours</strong>
+                <strong className="mono">Per campaign brief</strong>
               </div>
               <div>
                 <small>PRIZE POOLS</small>
-                <strong className="mono">PKR 20K–80K</strong>
+                <strong className="mono">Per funded brief</strong>
               </div>
             </div>
           </aside>
@@ -310,7 +310,7 @@ export function AskStudio({ campaigns }: { campaigns: CampaignCardData[] }) {
                           </div>
                           <h3>Let our team answer that accurately.</h3>
                           <p className="ask-answer-summary">
-                            That question goes beyond our standard published rules (or involves a specific account/campaign detail). Send it straight to the PACLIPS team—we reply within 28–48 hours—or pick a related guide below.
+                            That question goes beyond our published rules or involves a specific account/campaign detail. Send it through the Contact page for a human follow-up, or pick a related guide below.
                           </p>
                           <div className="ask-answer-cta" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                             <Link href="/contact" className="ed-btn ed-btn-ink ed-btn-sm">

@@ -79,7 +79,7 @@ export default function OpenGraphImage() {
             <span style={{ color: "#f7c600" }}>GET PAID.</span>
           </div>
           <p style={{ fontSize: 24, color: "rgba(255,255,255,0.74)", maxWidth: 820, marginTop: 18 }}>
-            Short-form brand briefs across Instagram Reels, TikTok &amp; YouTube Shorts. Transparent PKR 20K–80K prize pools.
+            Funded short-form brand briefs across Instagram Reels, TikTok &amp; YouTube Shorts. Fees and thresholds shown per campaign.
           </p>
         </div>
 
@@ -94,7 +94,7 @@ export default function OpenGraphImage() {
             color: "rgba(255,255,255,0.68)",
           }}
         >
-          <span>20,000+ ELIGIBLE VIEWS · 28–48H HUMAN QA</span>
+          <span>CAMPAIGN-SPECIFIC THRESHOLDS · HUMAN REVIEW</span>
           <span style={{ color: "#f7c600", fontWeight: 800 }}>IG · TIKTOK · YOUTUBE</span>
         </div>
       </div>

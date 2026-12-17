@@ -37,10 +37,12 @@ export function EarningsCalculator({ prizePoolMin, prizePoolMax, entryViews }: E
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) {
-      setDisplayCents(estimatedCents);
-      setDisplayPct(sharePct);
+      const frame = window.requestAnimationFrame(() => {
+        setDisplayCents(estimatedCents);
+        setDisplayPct(sharePct);
+      });
       tweenState.current = { cents: estimatedCents, pct: sharePct };
-      return;
+      return () => window.cancelAnimationFrame(frame);
     }
     const tween = gsap.to(tweenState.current, {
       cents: estimatedCents,
@@ -68,7 +70,7 @@ export function EarningsCalculator({ prizePoolMin, prizePoolMax, entryViews }: E
             </h2>
           </div>
           <p style={{ maxWidth: "40ch", fontSize: 15, color: "var(--ink-2)" }}>
-            Pools split proportionally by verified views among creators above {entryViews.toLocaleString()} views.
+            Pools split proportionally by verified views among creators above {entryViews.toLocaleString()} views. Estimate is before any creator fee listed on that campaign brief.
           </p>
         </div>
 
@@ -194,7 +196,7 @@ export function EarningsCalculator({ prizePoolMin, prizePoolMax, entryViews }: E
             </div>
 
             <p style={{ fontSize: 12.5, color: "var(--ink-muted)", lineHeight: 1.55 }}>
-              Estimate only. Actual payouts depend on QA-approved views, funded campaign pools, and final rankings at close.
+              Estimate only, before campaign-specific creator fees. Actual payouts depend on QA-approved views, confirmed funding, and final rankings at close.
             </p>
           </div>
         </div>

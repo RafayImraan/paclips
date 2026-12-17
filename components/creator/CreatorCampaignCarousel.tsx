@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { JoinCampaignButton } from "@/components/creator/JoinCampaignButton";
 
@@ -106,7 +107,7 @@ export function CreatorCampaignCarousel({
         {items.map((item, index) => (
           <article className="creator-carousel-slide" data-active={index === activeIndex} key={item.id}>
             <Link href={`/campaigns/${item.slug}`} className="creator-carousel-cover" aria-label={`Open ${item.title}`}>
-              <img src={coverForSlug(item.slug)} alt={`${item.title} cover`} loading="lazy" />
+              <Image src={coverForSlug(item.slug)} alt={`${item.title} cover`} width={900} height={675} sizes="(max-width: 720px) 85vw, 40vw" unoptimized loading="lazy" />
               <span className={item.type === "CLIPPING" ? "is-clipping" : ""}>
                 {item.type === "CLIPPING" ? "CLIPPING" : "UGC"}
               </span>

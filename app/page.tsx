@@ -13,6 +13,7 @@ import { showcaseCampaigns } from "@/content/showcase-campaigns";
 import { siteConfig } from "@/content/site.config";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, safeJsonLd } from "@/lib/seo";
+import { isCampaignReadyForCreators } from "@/lib/campaign-economics";
 
 export const dynamic = "force-dynamic";
 
@@ -25,21 +26,23 @@ async function getCampaigns(): Promise<CampaignCardData[]> {
     const rows = await prisma.campaign.findMany({
       where: {
         status: "ACTIVE",
+        fundingConfirmedAt: { not: null },
+        termsReviewedAt: { not: null },
         accessType: { not: "PRIVATE" },
         brand: { slug: { not: { startsWith: "admin-qa-" } } },
+        NOT: { brand: { slug: "paclips-house" } },
       },
       orderBy: [{ targetPrizePoolCents: "desc" }, { createdAt: "desc" }],
-      take: 6,
+      take: 100,
       include: {
         brand: { select: { name: true, verified: true } },
         _count: { select: { members: true } },
       },
     });
-    if (rows.length > 0) return rows as CampaignCardData[];
+    return rows.filter(isCampaignReadyForCreators).slice(0, 6) as CampaignCardData[];
   } catch {
-    // Graceful showcase fallback when previewing without a live database
+    return process.env.NODE_ENV === "production" ? [] : showcaseCampaigns;
   }
-  return showcaseCampaigns;
 }
 
 export default async function HomePage() {
@@ -103,11 +106,11 @@ export default async function HomePage() {
           <div className="ed-hero-ledger" aria-label="Platform terms">
             <div className="ed-ledger-cell">
               <span>Creator Fee</span>
-              <strong>0% (Keep 100%)</strong>
+              <strong>Shown on each brief</strong>
             </div>
             <div className="ed-ledger-cell">
               <span>Qualification</span>
-              <strong>{siteConfig.eligibleViewsThreshold.toLocaleString()} views</strong>
+              <strong>Per campaign brief</strong>
             </div>
             <div className="ed-ledger-cell">
               <span>QA Review</span>
@@ -134,7 +137,7 @@ export default async function HomePage() {
                 Your channels.
                 <br />
                 <span className="serif-italic" style={{ color: "var(--cobalt)" }}>
-                  Real brand budgets.
+                  Clear campaign budgets.
                 </span>
               </h2>
             </div>
@@ -150,7 +153,7 @@ export default async function HomePage() {
               <div className="ed-index-row">
                 <span className="ed-index-num">02</span>
                 <div>
-                  <h3>Human QA in 28–48 hours</h3>
+                  <h3>Human review, brief by brief</h3>
                   <p>Post natively on your own feed, paste the link once, and follow live approval status and eligible view snapshots.</p>
                 </div>
               </div>
@@ -158,7 +161,7 @@ export default async function HomePage() {
                 <span className="ed-index-num">03</span>
                 <div>
                   <h3>Proportional pool splits</h3>
-                  <p>Cross 20,000 eligible views to qualify. At campaign close, every qualified creator splits the funded pool by share of views.</p>
+                  <p>Meet the view threshold shown in the brief. At close, eligible creators split the confirmed funded pool by their approved share of views.</p>
                 </div>
               </div>
             </div>
@@ -206,7 +209,7 @@ export default async function HomePage() {
             <ul className="ed-diptych-list">
               <li>Zero exclusive contracts or channel lock-in</li>
               <li>Native posting across Reels, TikTok &amp; YouTube Shorts</li>
-              <li>Live leaderboard tracking &amp; post-close settlement</li>
+              <li>Verified view snapshots &amp; post-close settlement after final checks</li>
             </ul>
           </div>
           <div>
@@ -229,7 +232,7 @@ export default async function HomePage() {
             <ul className="ed-diptych-list">
               <li>Coordinated short-form volume on IG, TikTok &amp; Shorts</li>
               <li>Brief setup, brand-safety guardrails &amp; QA moderation</li>
-              <li>Clean reporting with approved URLs &amp; tracked views</li>
+              <li>Clean reporting with approved URLs &amp; verified view snapshots</li>
             </ul>
           </div>
           <div>
@@ -299,7 +302,7 @@ export default async function HomePage() {
         href="/signup?role=CREATOR&next=%2Fcampaigns"
         title="Active briefs are open now"
         label="Start earning"
-        detail="PKR 20K–80K prize pools · 20,000+ views"
+        detail="Illustrative pool-share math · see each funded brief"
         targetId="campaigns"
         hideId="page-cta"
         showBrandInquiry

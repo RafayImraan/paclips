@@ -37,11 +37,11 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
     bullets: [
       "Open briefs let any signed-in creator join immediately.",
       "Application briefs require a verified social account on an eligible platform.",
-      "Every brief displays its funded prize pool and 20,000-view qualifying threshold.",
+      "Every publishable brief displays its confirmed funding, creator fee, view threshold, review mode, and payout terms.",
     ],
     metrics: [
-      { label: "Pool Range", value: "PKR 20K–80K" },
-      { label: "Threshold", value: "20,000 views" },
+      { label: "Pool Terms", value: "See each brief" },
+      { label: "Threshold", value: "See each brief" },
       { label: "Platforms", value: "IG · TT · YT" },
     ],
     cta: { kind: "link", label: "Open full campaign board", href: "/campaigns" },
@@ -65,13 +65,13 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
       "Three steps: pick a brief, publish a short-form clip on your own Instagram, TikTok, or YouTube account, and submit the live URL on PACLIPS.",
     bullets: [
       "Sign in to create your creator workspace automatically—no exclusivity or lock-in.",
-      "Read the brief's Do/Don't rules, source pack, and any posting OTP instructions before publishing.",
+      "Read the brief's Do/Don't rules, any supplied source assets, review owner, creator fee, and posting instructions before publishing.",
       "Submit your live link once; follow QA approval, eligible views, and leaderboard standing inside /dashboard.",
     ],
     metrics: [
       { label: "Step 01", value: "Pick brief" },
       { label: "Step 02", value: "Post & submit" },
-      { label: "Step 03", value: "20K+ pool split" },
+      { label: "Step 03", value: "Review & settlement" },
     ],
     cta: { kind: "link", label: "Create creator account", href: "/signup?role=CREATOR&next=%2Fcampaigns" },
     followUps: [
@@ -90,15 +90,15 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
       "kitna milta", "20000", "20k", "threshold", "qualify", "qualification", "share", "cpm", "payout math",
     ],
     summary:
-      "Campaign pools (typically PKR 20,000 to PKR 80,000) are shared proportionally among all QA-approved creators who reach at least 20,000 eligible views.",
+      "Every campaign has its own funded pool, qualification threshold, and creator fee. Read the brief before joining; any calculator estimate is illustrative and not a guaranteed payout.",
     bullets: [
       "Formula: (Your approved eligible views ÷ Total qualified views across all creators) × Campaign Prize Pool.",
-      "Only views on QA-approved clips count toward the 20,000-view threshold.",
+      "Only approved views count toward the qualification threshold shown on that campaign's brief.",
       "No fixed percentage is promised upfront—your exact share locks after campaign close and final view verification.",
     ],
     metrics: [
-      { label: "Min Views", value: "20,000" },
-      { label: "Pool Range", value: "PKR 20K–80K" },
+      { label: "Threshold", value: "Per campaign" },
+      { label: "Pool Terms", value: "See each brief" },
       { label: "Model", value: "Proportional" },
     ],
     cta: { kind: "link", label: "Try the pool-share calculator", href: "/#calculator" },
@@ -122,7 +122,7 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
     bullets: [
       "Supported payout options inside your workspace include Bank Transfer, JazzCash, EasyPaisa, and Payoneer.",
       "Saved payout details are encrypted with AES-256-GCM; transfers are manually verified and recorded by the PACLIPS finance team.",
-      "Stated campaign payout range is PKR 20,000 minimum to PKR 80,000 maximum.",
+      "There is no guaranteed payout range across all campaigns. Each brief lists its own funded pool and eligibility rules; your final share depends on approved views, campaign closeout, and confirmed funding."
     ],
     metrics: [
       { label: "Methods", value: "Bank · JazzCash · EasyPaisa" },
@@ -146,14 +146,14 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
       "appeal", "resubmit", "resubmission", "feedback", "28", "48", "hours",
     ],
     summary:
-      "Every submitted clip is reviewed by the PACLIPS QA team within 28–48 hours against the campaign brief, Do/Don't rules, and content guidelines.",
+      "Every submission is reviewed by the reviewer specified in its campaign settings, against the brief, Do/Don't rules, and content guidelines. Check the campaign for its target review window.",
     bullets: [
       "Submissions are checked for brief alignment, brand safety, disclosure tags, and authentic view signals.",
       "If a clip is rejected, you receive a specific rule-based reason—never a vague generic denial.",
       "Where a campaign allows resubmission, you can fix the feedback and upload a new version or file an appeal inside /dashboard.",
     ],
     metrics: [
-      { label: "QA Window", value: "28–48 hours" },
+      { label: "Review window", value: "See campaign brief" },
       { label: "Review", value: "Human-verified" },
       { label: "Appeals", value: "Supported" },
     ],
@@ -248,11 +248,11 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
       "apna brand", "product promote", "reach", "sales", "company", "agency",
     ],
     summary:
-      "PACLIPS coordinates short-form campaigns across dozens of authentic Pakistani creator channels—handling brief setup, human QA moderation, and live post reporting.",
+      "PACLIPS helps brands prepare short-form creator briefs, set review rules, and follow verified post links and view snapshots.",
     bullets: [
       "Step 1 — Align: Share your product drop, target Pakistani audience, platforms, and budget range via our brand inquiry form.",
-      "Step 2 — Brief & Guardrails: Lock Do/Don't brand safety rules, approved raw footage, prize pool, and 20,000-view qualification threshold.",
-      "Step 3 — QA & Reporting: Every clip passes human QA before approval; track live post URLs, creator count, and verified views in your Brand Workspace.",
+      "Step 2 — Brief & Guardrails: Lock Do/Don't brand safety rules, any supplied assets, prize pool, review mode, creator fee, and the campaign-specific view threshold.",
+      "Step 3 — QA & Reporting: Submissions are reviewed according to each campaign's review mode; view counts are provider-checked or manually recorded with evidence in the Brand Workspace.",
     ],
     metrics: [
       { label: "Distribution", value: "IG · TikTok · YT" },
@@ -306,7 +306,7 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
     summary:
       "PACLIPS never promises guaranteed platform algorithm placement—instead, we multiply brand-safe distribution opportunities across real creator feeds and report only verifiable metrics.",
     bullets: [
-      "Only metrics PACLIPS can reliably verify are displayed: approved submissions, live post URLs, creator participation, and tracked views.",
+      "Approved submissions and public post URLs are displayed. View snapshots come from the configured provider or are manually entered by a PACLIPS reviewer with evidence; when no provider is configured, counts update only after manual review.",
       "Campaigns default to PACLIPS human QA review, with optional per-campaign Brand Review mode for teams that want direct approval control.",
       "Creators only qualify for the prize pool after crossing the campaign's eligible view threshold with QA-approved posts.",
     ],
@@ -327,7 +327,7 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
       "data deletion", "talk to team", "rabta", "madad",
     ],
     summary:
-      "Need help with a specific account, submission appeal, privacy request, or custom brand deal? Message the PACLIPS team directly—we respond within 28–48 hours.",
+      "Need help with a specific account, submission appeal, privacy request, or custom brand deal? Message the PACLIPS team through the Contact page; response times can vary.",
     bullets: [
       "Use /contact for creator support, account help, or privacy & data deletion requests.",
       "Use the Brand Inquiry modal for new campaign planning and workspace onboarding.",
@@ -356,7 +356,7 @@ export const MODE_PROMPTS: Record<AssistantMode, readonly string[]> = {
     "Show active briefs for reference",
   ],
   rules: [
-    "How does the 20,000-view pool split math work?",
+    "How does the campaign-specific view-threshold pool split work?",
     "JazzCash / Bank payout kab aur kaise milta hai?",
     "How long does human QA review take?",
     "Why do clips get rejected or flagged?",

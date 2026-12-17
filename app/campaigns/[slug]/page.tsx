@@ -1,7 +1,8 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Lock, Plus, ShieldCheck } from "lucide-react";
-import { campaignPoolCents } from "@/lib/campaign-economics";
+import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { formatPkr } from "@/lib/money";
 import { calculatePrizePoolEarnings } from "@/server/campaigns/economics";
@@ -50,12 +51,17 @@ function safeResourceUrl(raw: string | null | undefined) {
   }
 }
 
+function creatorFeeLabel(feeBps: number) {
+  const percent = feeBps / 100;
+  return `${Number.isInteger(percent) ? percent : percent.toFixed(2)}%`;
+}
+
 type LeaderboardRow = { rank: number; name: string; clips: number; eligibleViews: number; qualified: boolean; amountCents: number };
 
 async function fetchDbCampaign(slug: string) {
   try {
     return await prisma.campaign.findFirst({
-      where: { slug, brand: { slug: { not: { startsWith: "admin-qa-" } } } },
+      where: { slug, brand: { slug: { not: { startsWith: "admin-qa-" } } }, NOT: { brand: { slug: "paclips-house" } } },
       include: {
         brand: { select: { name: true, verified: true, logo: true, ownerId: true } },
         _count: { select: { members: true } },
@@ -70,11 +76,11 @@ async function fetchDbCampaign(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const db = await fetchDbCampaign(slug);
-  if (db && (db.status === "ACTIVE" || db.status === "COMPLETED")) {
+  if (db && (db.status === "ACTIVE" || db.status === "COMPLETED") && isCampaignReadyForCreators(db)) {
     if (db.accessType === "PRIVATE") return { title: "Private campaign", robots: { index: false, follow: false } };
     const cover = resolveDetailCover(db.thumbnail, slug);
     const ogImg = cover.startsWith("https://") ? cover : absoluteUrl(cover);
-    const description = `${db.brand.name} paid ${db.type.toLowerCase()} campaign (${formatPkr(campaignPoolCents(db))} prize pool, 0% creator fee). ${db.brief.slice(0, 120)}`;
+    const description = `${db.brand.name} paid ${db.type.toLowerCase()} campaign (${formatPkr(campaignPoolCents(db))} prize pool, ${creatorFeeLabel(db.creatorFeeBps)} creator fee). ${db.brief.slice(0, 120)}`;
     return {
       title: `${db.title} — ${formatPkr(campaignPoolCents(db))} Pool`,
       description,
@@ -89,7 +95,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       twitter: { card: "summary_large_image", title: db.title, description, images: [ogImg] },
     };
   }
-  const fallback = showcaseCampaigns.find((c) => c.slug === slug);
+  const fallback = process.env.NODE_ENV !== "production" ? showcaseCampaigns.find((c) => c.slug === slug) : null;
   if (fallback) {
     const ogImg = absoluteUrl(resolveDetailCover(fallback.thumbnail, slug));
     return {
@@ -113,9 +119,9 @@ export default async function CampaignDetailPage({
   const inviteToken = Array.isArray(query.invite) ? query.invite[0] ?? "" : query.invite ?? "";
 
   const dbCampaign = await fetchDbCampaign(slug);
-  const fallback = !dbCampaign ? showcaseCampaigns.find((c) => c.slug === slug) : null;
+  const fallback = process.env.NODE_ENV !== "production" && !dbCampaign ? showcaseCampaigns.find((c) => c.slug === slug) : null;
   if (!dbCampaign && !fallback) notFound();
-  if (dbCampaign && ((dbCampaign.status !== "ACTIVE" && dbCampaign.status !== "COMPLETED") || (dbCampaign.accessType === "PRIVATE" && !constantTimeEqual(inviteToken, dbCampaign.inviteToken)))) {
+  if (dbCampaign && ((dbCampaign.status !== "ACTIVE" && dbCampaign.status !== "COMPLETED") || !isCampaignReadyForCreators(dbCampaign) || (dbCampaign.accessType === "PRIVATE" && !constantTimeEqual(inviteToken, dbCampaign.inviteToken)))) {
     notFound();
   }
 
@@ -130,12 +136,15 @@ export default async function CampaignDetailPage({
   const accessType = dbCampaign ? dbCampaign.accessType : fallback!.accessType ?? "OPEN";
   const threshold = dbCampaign ? dbCampaign.entryViewsThreshold || 20_000 : fallback!.entryViewsThreshold || 20_000;
   const poolCents = dbCampaign ? campaignPoolCents(dbCampaign) : campaignPoolCents(fallback!);
+  const creatorFeeBps = dbCampaign?.creatorFeeBps ?? fallback?.creatorFeeBps ?? 0;
+  const feePercent = creatorFeeLabel(creatorFeeBps);
+  const keepPercent = creatorFeeLabel(Math.max(0, 10_000 - Math.min(10_000, creatorFeeBps)));
   const spentCents = dbCampaign ? dbCampaign.spentCents : fallback!.spentCents;
   const membersCount = dbCampaign ? dbCampaign._count.members : fallback!._count?.members ?? 0;
   const budgetPercent = poolCents > 0 ? Math.min(100, Math.round((spentCents / poolCents) * 100)) : 0;
   const doRules = dbCampaign ? textList(dbCampaign.rules, "do") : fallback!.rules.do;
   const dontRules = dbCampaign ? textList(dbCampaign.rules, "dont") : fallback!.rules.dont;
-  const termsSummary = fallback ? fallback.terms : `Prize pool of ${formatPkr(poolCents)} shared proportionally among QA-approved creators reaching ${threshold.toLocaleString("en-US")}+ eligible views.`;
+  const termsSummary = fallback ? fallback.terms : `Prize pool of ${formatPkr(poolCents)} shared proportionally among QA-approved creators reaching ${threshold.toLocaleString("en-US")}+ eligible views. Creator fee: ${feePercent}.`;
   const coverSrc = resolveDetailCover(dbCampaign ? dbCampaign.thumbnail : fallback!.thumbnail, slug);
   const folderUrl = dbCampaign ? safeResourceUrl(dbCampaign.contentFolderUrl) : null;
   const requestedUrl = `/campaigns/${slug}${inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`;
@@ -173,10 +182,13 @@ export default async function CampaignDetailPage({
   }
 
   const canAccessAssets = (session?.user?.role === "CREATOR" && membership && membership.status !== "LEFT") || (dbCampaign && session?.user?.role === "BRAND" && dbCampaign.brand.ownerId === session.user.id) || session?.user?.role === "ADMIN";
+  const reviewOwner = dbCampaign?.reviewMode === "BRAND" ? "the brand team" : "PACLIPS";
+  const reviewTargetHours = dbCampaign?.reviewDeadlineHours ?? 48;
   const detailFaqs = [
-    ["How are views verified?", "PACLIPS human QA approves each clip against the brief before views count toward the 20,000 threshold."],
+    ["How are views verified?", `${reviewOwner} reviews each submission against this brief. The qualification threshold is ${threshold.toLocaleString("en-US")} eligible views.`],
+    ["What is the review target?", `This campaign's target review window is ${reviewTargetHours} hours.`],
     ["Can I post on multiple platforms?", "Yes—across any platform listed in this brief on accounts you own."],
-    ["When do payouts settle?", "After the campaign closes and final view & QA checks complete."],
+    ["When do payouts settle?", "After campaign close, confirmed funding, and final view and review checks."],
   ] as const;
 
   const detailJsonLd = [
@@ -232,7 +244,7 @@ export default async function CampaignDetailPage({
               </div>
             </div>
             <div style={{ aspectRatio: "4/3", overflow: "hidden", borderRadius: 4, border: "1px solid var(--rule-dark)" }}>
-              <img src={coverSrc} alt={title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <Image src={coverSrc} alt={title} width={1200} height={900} sizes="(max-width: 900px) 100vw, 45vw" unoptimized style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             </div>
           </div>
         </div>
@@ -286,15 +298,17 @@ export default async function CampaignDetailPage({
           <section className="ed-detail-block">
             <span className="ed-label">SOURCE ASSETS</span>
             <h2>Raw footage pack</h2>
-            {canAccessAssets && folderUrl ? (
+            {folderUrl && canAccessAssets ? (
               <div style={{ marginTop: 14 }}>
                 <a href={folderUrl} target="_blank" rel="noreferrer" className="ed-btn ed-btn-ink ed-btn-sm">Open asset folder <ArrowRight aria-hidden="true" /></a>
               </div>
-            ) : (
+            ) : folderUrl ? (
               <div className="ed-notice" style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 10 }}>
                 <Lock size={15} color="var(--cobalt)" />
-                <span>Join this brief as a creator to unlock the approved raw source folder.</span>
+                <span>Join this brief as a creator to unlock its approved source assets.</span>
               </div>
+            ) : (
+              <p style={{ marginTop: 14, color: "var(--ink-muted)" }}>No source folder is attached to this brief. Create original content using the campaign rules above.</p>
             )}
           </section>
 
@@ -322,7 +336,7 @@ export default async function CampaignDetailPage({
           </div>
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ink-muted)" }} className="mono">
-              <span>{membersCount >= 10 ? `${membersCount} joined` : "Open brief · 0% fee"}</span>
+              <span>{membersCount >= 10 ? `${membersCount} joined` : `Open brief · ${feePercent} creator fee`}</span>
               <span>{formatPkr(Math.max(0, poolCents - spentCents))} left</span>
             </div>
             <div className="ed-pool-hairline" style={{ marginTop: 8 }}>
@@ -344,11 +358,11 @@ export default async function CampaignDetailPage({
           <div style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: 12.5, color: "var(--ink-muted)", borderTop: "1px solid var(--rule)", paddingTop: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <ShieldCheck size={15} color="var(--green)" />
-              <span>0% creator fee · Keep 100% of your share</span>
+              <span>{feePercent} creator fee · Keep {keepPercent} of your share</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Check size={14} color="var(--cobalt)" />
-              <span>Rule-locked human QA in 28–48 hours</span>
+              <span>{dbCampaign?.reviewMode === "BRAND" ? `Brand review · ${reviewTargetHours}h target` : `PACLIPS human review · ${reviewTargetHours}h target`}</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Check size={14} color="var(--cobalt)" />

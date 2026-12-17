@@ -5,9 +5,38 @@ import { matchesVideoMagicBytes } from "@/server/security/guards";
 export const runtime = "nodejs";
 
 const ALLOWED_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "video/x-matroska"]);
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_BYTES + 256 * 1024;
 const MAX_DRAFTS_PER_CAMPAIGN = 10;
+
+async function readBoundedFormData(request: Request, maxBytes: number) {
+  const contentType = request.headers.get("content-type");
+  if (!contentType?.toLowerCase().startsWith("multipart/form-data;") || !request.body) {
+    throw new Error("INVALID_FORM_DATA");
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error("UPLOAD_TOO_LARGE");
+    }
+    chunks.push(value);
+  }
+
+  const body = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
+  const boundedRequest = new Request(request.url, {
+    method: "POST",
+    headers: { "content-type": contentType },
+    body,
+  });
+  return boundedRequest.formData();
+}
 
 export async function POST(request: Request) {
   const authResult = await requireApiRole("CREATOR");
@@ -16,13 +45,16 @@ export async function POST(request: Request) {
 
   const declaredLength = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
-    return Response.json({ ok: false, message: "Upload exceeds the 25 MB limit." }, { status: 413 });
+    return Response.json({ ok: false, message: "Upload exceeds the 4 MB video limit." }, { status: 413 });
   }
 
   let form: FormData;
   try {
-    form = await request.formData();
-  } catch {
+    form = await readBoundedFormData(request, MAX_REQUEST_BYTES);
+  } catch (error) {
+    if (error instanceof Error && error.message === "UPLOAD_TOO_LARGE") {
+      return Response.json({ ok: false, message: "Upload exceeds the 4 MB video limit." }, { status: 413 });
+    }
     return Response.json({ ok: false, message: "Invalid multipart upload." }, { status: 400 });
   }
 
@@ -41,7 +73,7 @@ export async function POST(request: Request) {
   }
   if (file.size < 12 || file.size > MAX_BYTES) {
     await prisma.auditLog.create({ data: { actorId: user.id, action: "DRAFT_UPLOAD_FAILED", entityType: "DRAFT", entityId: campaignId, details: { reason: "invalid_size", sizeBytes: file.size } } }).catch(() => undefined);
-    return Response.json({ ok: false, message: "The draft must be a valid video up to 25 MB." }, { status: 400 });
+    return Response.json({ ok: false, message: "The draft must be a valid video no larger than 4 MB." }, { status: 400 });
   }
 
   const member = await prisma.campaignMember.findFirst({

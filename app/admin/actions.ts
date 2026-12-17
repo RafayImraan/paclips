@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/authz";
-import { campaignPoolCents } from "@/lib/campaign-economics";
+import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { formatPkr } from "@/lib/money";
 import { finalizeCampaign } from "@/server/campaigns/finalize";
@@ -88,10 +88,10 @@ export async function changeCampaignAdminState(formData: FormData) {
   const admin = await requireRole("ADMIN");
   const parsed = z.object({ campaignId: idSchema, action: z.enum(["PAUSE", "RESUME", "COMPLETE"]), reason: z.string().trim().min(3).max(500) }).safeParse({ campaignId: formData.get("campaignId"), action: formData.get("action"), reason: formData.get("reason") });
   if (!parsed.success) return;
-  const campaign = await prisma.campaign.findUnique({ where: { id: parsed.data.campaignId }, select: { id: true, title: true, status: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, endsAt: true, brandId: true } });
+  const campaign = await prisma.campaign.findUnique({ where: { id: parsed.data.campaignId }, select: { id: true, title: true, status: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, fundedCents: true, fundingConfirmedAt: true, termsReviewedAt: true, endsAt: true, brandId: true } });
   if (!campaign) return;
   const poolCents = campaignPoolCents(campaign);
-  const status = parsed.data.action === "PAUSE" && campaign.status === "ACTIVE" ? "PAUSED" : parsed.data.action === "RESUME" && campaign.status === "PAUSED" && (poolCents <= 0 || campaign.spentCents < poolCents) && (!campaign.endsAt || campaign.endsAt > new Date()) ? "ACTIVE" : parsed.data.action === "COMPLETE" && ["ACTIVE", "PAUSED"].includes(campaign.status) ? "COMPLETED" : null;
+  const status = parsed.data.action === "PAUSE" && campaign.status === "ACTIVE" ? "PAUSED" : parsed.data.action === "RESUME" && campaign.status === "PAUSED" && isCampaignReadyForCreators(campaign) && (poolCents <= 0 || campaign.spentCents < poolCents) && (!campaign.endsAt || campaign.endsAt > new Date()) ? "ACTIVE" : parsed.data.action === "COMPLETE" && ["ACTIVE", "PAUSED"].includes(campaign.status) ? "COMPLETED" : null;
   if (!status) return;
   const changed = await prisma.$transaction(async (tx) => {
     const moved = await tx.campaign.updateMany({ where: { id: campaign.id, status: campaign.status }, data: { status } });

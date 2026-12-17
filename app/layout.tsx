@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     template: "%s — PACLIPS",
   },
   description:
-    "Earn PKR from paid short-form clipping and UGC campaigns across Instagram Reels, TikTok, and YouTube Shorts. 0% creator fee, 28–48h human QA, and transparent prize pools.",
+    "Earn PKR from funded short-form clipping and UGC campaigns across Instagram Reels, TikTok, and YouTube Shorts. Campaign fees and payout rules are shown on every brief.",
   applicationName: "PACLIPS",
   keywords: [
     "PACLIPS",
@@ -80,7 +80,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "PACLIPS — Clip It. Post It. Get Paid.",
     description:
-      "Paid short-form brand briefs for Pakistani editors and creators. 0% creator fee, 20,000+ view PKR prize pools, and human QA in 28–48h.",
+      "Funded short-form brand briefs for Pakistani editors and creators. Campaign-specific fees, eligibility, and payout terms are shown before creators join.",
     url: SITE_URL,
     siteName: siteConfig.name,
     locale: "en_PK",
@@ -91,7 +91,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "PACLIPS — Clip It. Post It. Get Paid.",
     description:
-      "Paid short-form clipping & UGC campaigns in Pakistan across Instagram Reels, TikTok & YouTube Shorts. 0% creator fee.",
+      "Funded paid clipping and UGC campaigns in Pakistan across Instagram Reels, TikTok, and YouTube Shorts, with campaign-specific fees shown upfront.",
     images: ["/opengraph-image"],
   },
 };

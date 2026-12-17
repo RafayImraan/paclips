@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { CampaignCard, type CampaignCardData } from "@/components/campaigns/CampaignCard";
 
 export function CampaignFilter({ campaigns }: { campaigns: CampaignCardData[] }) {
@@ -36,8 +37,11 @@ export function CampaignFilter({ campaigns }: { campaigns: CampaignCardData[] })
 
       {filtered.length === 0 ? (
         <div style={{ padding: "48px 0", borderTop: "1px solid var(--rule)" }}>
-          <h3 style={{ fontSize: 20 }}>No briefs open under this filter right now.</h3>
-          <p style={{ marginTop: 8, color: "var(--ink-2)" }}>Switch back to All to browse live campaigns.</p>
+          <h3 style={{ fontSize: 20 }}>{campaigns.length === 0 ? "No funded PACLIPS campaigns are published right now." : "No briefs open under this filter right now."}</h3>
+          <p style={{ marginTop: 8, color: "var(--ink-2)" }}>
+            {campaigns.length === 0 ? "Campaigns appear after full funding and terms review." : "Switch back to All to browse funded campaigns."}{" "}
+            {campaigns.length === 0 && <Link href="/campaigns" className="ed-text-link">See external partner drops</Link>}
+          </p>
         </div>
       ) : (
         <div className="ed-campaign-grid">

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/authz";
-import { campaignPoolCents } from "@/lib/campaign-economics";
+import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { getFundingProvider, manualFundingProvider } from "@/server/payments/provider";
 import { enqueueAgentEvent } from "@/server/agent/webhooks";
@@ -47,7 +47,7 @@ const campaignFormSchema = z.object({
   flatMinimumViews: z.preprocess((value) => value === "" || value === undefined ? undefined : value, z.coerce.number().int().min(0).max(2_000_000_000).optional()),
   retainerAmount: z.preprocess((value) => value === "" || value === undefined ? undefined : value, moneyInput.optional()),
   retainerCycleDays: z.preprocess((value) => value === "" || value === undefined ? 30 : value, z.coerce.number().int().min(1).max(365).default(30)),
-  draftApprovalRequired: z.enum(["true", "false"]).default("true"),
+  draftApprovalRequired: z.enum(["true", "false"]).default("false"),
   autoFlagThreshold: z.coerce.number().int().min(0).max(100).default(70),
   reviewDeadlineHours: z.coerce.number().int().min(1).max(336).default(48),
   minimumClip: z.preprocess((value) => value === "" || value === undefined ? undefined : value, moneyInput.optional()),
@@ -62,7 +62,7 @@ const campaignFormSchema = z.object({
   earningsWindowDays: z.coerce.number().int().min(0).max(365).default(0),
   earningPeriodDays: z.coerce.number().int().min(0).max(90).default(0),
   holdDays: z.coerce.number().int().min(0).max(90).default(0),
-  creatorFeePercent: z.preprocess((value) => value === "" || value === undefined ? "10" : value, z.string().regex(/^\d{1,2}(?:\.\d{1,2})?$/).transform(Number).pipe(z.number().min(0).max(25))),
+  creatorFeePercent: z.preprocess((value) => value === "" || value === undefined ? "0" : value, z.string().regex(/^\d{1,2}(?:\.\d{1,2})?$/).transform(Number).pipe(z.number().min(0).max(25))),
   submissionWindowMinutes: z.preprocess((value) => value === "" || value === undefined ? 30 : value, z.coerce.number().int().min(1).max(10_080).default(30)),
 }).superRefine((value, ctx) => {
   for (const [field, date] of [["startsAt", value.startsAt], ["endsAt", value.endsAt]] as const) {
@@ -92,12 +92,12 @@ export async function createCampaign(_previous: BrandActionState, formData: Form
     contentFolderUrl: formData.get("contentFolderUrl"), thumbnail: formData.get("thumbnail"),     requireVerifiedSocial: formData.get("requireVerifiedSocial") ?? "true",
     paymentModel: formData.get("paymentModel") ?? "CPM", flatAmount: formData.get("flatAmount") ?? "", flatMinimumViews: formData.get("flatMinimumViews") ?? "",
     retainerAmount: formData.get("retainerAmount") ?? "", retainerCycleDays: formData.get("retainerCycleDays") ?? 30,
-    draftApprovalRequired: formData.get("draftApprovalRequired") ?? "true", autoFlagThreshold: formData.get("autoFlagThreshold") ?? 70, reviewDeadlineHours: formData.get("reviewDeadlineHours") ?? 48,
+    draftApprovalRequired: formData.get("draftApprovalRequired") ?? "false", autoFlagThreshold: formData.get("autoFlagThreshold") ?? 70, reviewDeadlineHours: formData.get("reviewDeadlineHours") ?? 48,
 
     minimumClip: formData.get("minimumClip") ?? "", maximumClip: formData.get("maximumClip") ?? "", rateTikTok: formData.get("rateTikTok") ?? "", rateInstagram: formData.get("rateInstagram") ?? "", rateYouTube: formData.get("rateYouTube") ?? "",
     accessType: formData.get("accessType") ?? "OPEN", applicationQuestions: formData.get("applicationQuestions") ?? "", reviewMode: formData.get("reviewMode") ?? "ADMIN", trackFromSubmission: formData.get("trackFromSubmission") ?? "false",
     earningsWindowDays: formData.get("earningsWindowDays") ?? 0, earningPeriodDays: formData.get("earningPeriodDays") ?? 0, holdDays: formData.get("holdDays") ?? 0,
-    creatorFeePercent: formData.get("creatorFeePercent") ?? "10", submissionWindowMinutes: formData.get("submissionWindowMinutes") ?? 30,
+    creatorFeePercent: formData.get("creatorFeePercent") ?? "0", submissionWindowMinutes: formData.get("submissionWindowMinutes") ?? 30,
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Review the campaign fields and try again." };
   if (cents(parsed.data.payPer1k) < 1 || cents(parsed.data.targetPrizePool) < 100) return { ok: false, message: "Set a positive creator rate and a prize pool of at least PKR 1.00." };
@@ -236,10 +236,10 @@ export async function changeCampaignState(formData: FormData): Promise<void> {
   const user = await requireRole("BRAND");
   const parsed = campaignActionSchema.safeParse({ campaignId: formData.get("campaignId"), action: formData.get("action") });
   if (!parsed.success) return;
-  const campaign = await prisma.campaign.findFirst({ where: { id: parsed.data.campaignId, brand: { ownerId: user.id } }, select: { id: true, status: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, endsAt: true } });
+  const campaign = await prisma.campaign.findFirst({ where: { id: parsed.data.campaignId, brand: { ownerId: user.id } }, select: { id: true, status: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, fundedCents: true, fundingConfirmedAt: true, termsReviewedAt: true, endsAt: true } });
   if (!campaign || !["ACTIVE", "PAUSED"].includes(campaign.status)) return;
   const status = parsed.data.action === "PAUSE" && campaign.status === "ACTIVE" ? "PAUSED" : parsed.data.action === "RESUME" && campaign.status === "PAUSED" ? "ACTIVE" : null;
-  if (!status || status === "ACTIVE" && (campaignPoolCents(campaign) > 0 && campaign.spentCents >= campaignPoolCents(campaign) || campaign.endsAt && campaign.endsAt <= new Date())) return;
+  if (!status || status === "ACTIVE" && (!isCampaignReadyForCreators(campaign) || campaignPoolCents(campaign) > 0 && campaign.spentCents >= campaignPoolCents(campaign) || campaign.endsAt && campaign.endsAt <= new Date())) return;
   await prisma.$transaction([
     prisma.campaign.update({ where: { id: campaign.id }, data: { status } }),
     prisma.auditLog.create({ data: { actorId: user.id, action: status === "PAUSED" ? "BRAND_CAMPAIGN_PAUSED" : "BRAND_CAMPAIGN_RESUMED", entityType: "CAMPAIGN", entityId: campaign.id } }),

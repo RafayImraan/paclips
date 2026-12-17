@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/jobs/campaigns/maintenance",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}

@@ -37,7 +37,7 @@ export default function ContactPage() {
         </div>
 
         <div className="ed-process-specs ed-split-specs">
-          <div><small>Response window</small><strong>28–48 hours</strong></div>
+          <div><small>Team follow-up</small><strong>Response times vary</strong></div>
           <div><small>Team desk</small><strong>{hasConfiguredContactEmail ? siteConfig.contactEmail : "Direct form"}</strong></div>
         </div>
       </section>

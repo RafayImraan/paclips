@@ -8,7 +8,7 @@ import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 const CHAPTERS = [
   { num: "01", label: "Any Brand", note: "Consumer drops across food, tech & lifestyle", seek: 0 },
   { num: "02", label: "Reels & Shorts", note: "Creator-owned clips on IG, TikTok & YouTube", seek: 9 },
-  { num: "03", label: "Payouts", note: "20,000+ views qualify for funded PKR pools", seek: 22 },
+  { num: "03", label: "Payouts", note: "Meet the threshold shown on each funded brief", seek: 22 }
 ] as const;
 
 /**

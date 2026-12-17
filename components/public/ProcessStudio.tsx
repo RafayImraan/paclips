@@ -1,40 +1,41 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 
 const CHAPTERS = [
   {
     num: "01",
     title: "Read the brief before you cut",
-    body: "Every campaign lists its source footage, Do/Don't rules, eligible platforms, and funded PKR prize pool upfront. Join only the briefs that fit your feed.",
+    body: "Every funded campaign shows its brief, eligible platforms, creator fee, and any supplied source assets before you join. Choose a brief that fits your feed.",
     image: "/images/campaigns/karachi-roast.jpg",
     alt: "Karachi Roast commercial editorial visual",
     specs: [
-      { k: "Prize pools", v: "PKR 20K–80K" },
-      { k: "Access", v: "Open / Applied" },
+      { k: "Pool terms", v: "Per funded brief" },
+      { k: "Creator fee", v: "Shown upfront" },
       { k: "Lock-in", v: "None" },
     ],
   },
   {
     num: "02",
     title: "Post natively on your own accounts",
-    body: "Publish your cut directly on Instagram Reels, TikTok, or YouTube Shorts. Paste the live link on PACLIPS—human QA verifies it against the brief in 28–48 hours.",
+    body: "Publish natively on a platform allowed by the brief, then submit the public link. Reviews follow the campaign's selected review mode and stated review window.",
     image: "/images/campaigns/campus-drivers.jpg",
     alt: "Podcast recording studio visual",
     specs: [
       { k: "Channels", v: "IG · TT · YT" },
-      { k: "QA review", v: "28–48 hours" },
+      { k: "Review", v: "Per campaign" },
       { k: "Ownership", v: "100% yours" },
     ],
   },
   {
     num: "03",
-    title: "Pass 20,000 views and split the pool",
-    body: "Approved clips crossing 20,000 eligible views qualify for the campaign pool. Follow your live rank and receive your proportional PKR payout after close.",
+    title: "Meet the brief's view threshold",
+    body: "Approved posts qualify only after reaching the threshold shown on that campaign. View snapshots may be provider-checked or manually recorded with evidence; payout follows closeout and final funding checks.",
     image: "/images/campaigns/velocity-run.jpg",
     alt: "Night street sprint visual",
     specs: [
-      { k: "Threshold", v: "20,000 views" },
+      { k: "Threshold", v: "Per campaign brief" },
       { k: "Split model", v: "Proportional" },
       { k: "Settlement", v: "Post-close audit" },
     ],
@@ -84,7 +85,7 @@ export function ProcessStudio() {
 
           <div className="ed-process-stage" key={current.num}>
             <div className="ed-process-photo ed-wipe-in">
-              <img src={current.image} alt={current.alt} />
+              <Image src={current.image} alt={current.alt} width={1200} height={750} sizes="(max-width: 900px) 100vw, 50vw" unoptimized />
             </div>
             <div className="ed-process-specs ed-spec-in">
               {current.specs.map((spec) => (

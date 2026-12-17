@@ -1,4 +1,6 @@
-import "dotenv/config";
+import { config } from "dotenv";
+config({ path: ".env.local" });
+config();
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 import { Pool } from "pg";
@@ -45,7 +47,7 @@ async function main() {
       },
     });
 
-    // 3. Upsert 3 legal, real PKR 20K–30K PACLIPS House Launch Campaigns (Draft pre-approval OFF for $0 Vercel tier)
+    // 3. Upsert PACLIPS House drafts. They remain pending and unpublished while launch waits for an external brand/client funding source.
     const launchCampaigns = [
       {
         slug: "paclips-official-launch-clipping",
@@ -75,9 +77,11 @@ async function main() {
         languages: ["Urdu", "English"],
         regions: ["Pakistan"],
         draftApprovalRequired: false,
-        requireVerifiedSocial: false,
-        status: "ACTIVE" as const,
+        requireVerifiedSocial: true,
+        status: "PENDING_REVIEW" as const,
         paymentModel: "POOL" as const,
+        creatorFeeBps: 0,
+        platformFeeBps: 0,
       },
       {
         slug: "paclips-editor-desk-ugc",
@@ -106,9 +110,11 @@ async function main() {
         languages: ["Urdu", "English"],
         regions: ["Pakistan"],
         draftApprovalRequired: false,
-        requireVerifiedSocial: false,
-        status: "ACTIVE" as const,
+        requireVerifiedSocial: true,
+        status: "PENDING_REVIEW" as const,
         paymentModel: "POOL" as const,
+        creatorFeeBps: 0,
+        platformFeeBps: 0,
       },
       {
         slug: "paclips-d2c-brand-spotlight-ugc",
@@ -136,9 +142,11 @@ async function main() {
         languages: ["Urdu", "English"],
         regions: ["Pakistan"],
         draftApprovalRequired: false,
-        requireVerifiedSocial: false,
-        status: "ACTIVE" as const,
+        requireVerifiedSocial: true,
+        status: "PENDING_REVIEW" as const,
         paymentModel: "POOL" as const,
+        creatorFeeBps: 0,
+        platformFeeBps: 0,
       },
     ];
 

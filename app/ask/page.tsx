@@ -4,6 +4,7 @@ import type { CampaignCardData } from "@/components/campaigns/CampaignCard";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
 import { ASSISTANT_KB } from "@/content/assistant-kb";
 import { prisma } from "@/lib/prisma";
+import { isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Ask PACLIPS",
   description:
-    "Instant verified answers on PACLIPS creator briefs, 20,000-view prize pools, QA reviews, payouts, and brand campaigns.",
+    "Verified guidance on PACLIPS campaign-specific fees, thresholds, review modes, payouts, and brand workflows.",
   alternates: { canonical: "/ask" },
 };
 
@@ -20,21 +21,23 @@ async function getLiveCampaigns(): Promise<CampaignCardData[]> {
     const rows = await prisma.campaign.findMany({
       where: {
         status: "ACTIVE",
+        fundingConfirmedAt: { not: null },
+        termsReviewedAt: { not: null },
         accessType: { not: "PRIVATE" },
         brand: { slug: { not: { startsWith: "admin-qa-" } } },
+        NOT: { brand: { slug: "paclips-house" } },
       },
       orderBy: [{ targetPrizePoolCents: "desc" }, { createdAt: "desc" }],
-      take: 3,
+      take: 100,
       include: {
         brand: { select: { name: true, verified: true } },
         _count: { select: { members: true } },
       },
     });
-    if (rows.length > 0) return rows as CampaignCardData[];
+    return rows.filter(isCampaignReadyForCreators).slice(0, 3) as CampaignCardData[];
   } catch {
-    // Showcase fallback when previewing without live DB
+    return process.env.NODE_ENV === "production" ? [] : showcaseCampaigns.slice(0, 3);
   }
-  return showcaseCampaigns.slice(0, 3);
 }
 
 export default async function AskPage() {

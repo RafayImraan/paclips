@@ -7,7 +7,7 @@ import { campaignHref, CampaignFilters, type CampaignFilterValues } from "@/comp
 import { localCampaignReferencePreview } from "@/content/local-campaign-reference-preview";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
 import { externalOpportunities } from "@/content/partner-opportunities";
-import { campaignPoolCents } from "@/lib/campaign-economics";
+import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 import type { Platform } from "@/generated/prisma/enums";
@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return {
     title: "Active Clipping & UGC Campaigns in Pakistan",
     description:
-      "Browse open paid short-form clipping and UGC brand briefs on PACLIPS. 0% creator fee, PKR 20K–80K prize pools, and 28–48h human QA across Instagram, TikTok, and YouTube.",
+      "Browse funded short-form clipping and UGC campaign briefs on PACLIPS. Each brief shows its creator fee, prize pool, eligibility rules, and review terms.",
     alternates: { canonical: "/campaigns" },
     ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
   };
@@ -33,8 +33,11 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 const PAGE_SIZE = 9;
 const publicCampaignScope = {
   status: "ACTIVE" as const,
+  fundingConfirmedAt: { not: null },
+  termsReviewedAt: { not: null },
   accessType: { not: "PRIVATE" as const },
   brand: { slug: { not: { startsWith: "admin-qa-" } } },
+  NOT: { brand: { slug: "paclips-house" } },
 };
 const textValue = z.string().trim().max(80).catch("");
 const amountValue = z.string().trim().max(12).regex(/^\d{0,8}(?:\.\d{0,2})?$/).catch("");
@@ -99,6 +102,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   let categories: string[] = [];
   let languages: string[] = [];
   let regions: string[] = [];
+  let databaseUnavailable = false;
 
   if (isLocalReferencePreview) {
     const rows = filterStaticList(localCampaignReferencePreview, parsed);
@@ -121,26 +125,43 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         ...(parsed.region ? { regions: { has: parsed.region } } : {}),
         ...(parsed.status === "ENDING_SOON" ? { endsAt: { gte: now, lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) } } : {}),
       };
-      const orderBy = parsed.sort === "ending-soon" ? [{ endsAt: { sort: "asc" as const, nulls: "last" as const } }, { createdAt: "desc" as const }] : [{ createdAt: "desc" as const }];
-      const [facetRows, matchedCount] = await Promise.all([
+      const orderBy = [{ createdAt: "desc" as const }];
+      const [facetRows, matchingRows] = await Promise.all([
         prisma.campaign.findMany({ where: publicCampaignScope, select: { category: true, languages: true, regions: true } }),
-        prisma.campaign.count({ where }),
+        prisma.campaign.findMany({
+          where,
+          orderBy,
+          take: 5000,
+          include: { brand: { select: { name: true, verified: true } }, _count: { select: { members: true } } },
+        }),
       ]);
       categories = [...new Set(facetRows.map((r) => r.category))].sort();
       languages = [...new Set(facetRows.flatMap((r) => r.languages))].sort();
       regions = [...new Set(facetRows.flatMap((r) => r.regions))].sort();
-      total = matchedCount;
-      campaigns = (await prisma.campaign.findMany({
-        where, orderBy, skip: (parsed.page - 1) * PAGE_SIZE, take: PAGE_SIZE,
-        include: { brand: { select: { name: true, verified: true } }, _count: { select: { members: true } } },
-      })) as CampaignCardData[];
+      const eligibleRows = matchingRows.filter(isCampaignReadyForCreators);
+      if (parsed.sort === "highest-pay") {
+        eligibleRows.sort((a, b) => campaignPoolCents(b) - campaignPoolCents(a) || b.createdAt.getTime() - a.createdAt.getTime());
+      } else if (parsed.sort === "ending-soon") {
+        eligibleRows.sort((a, b) => (a.endsAt?.getTime() ?? Infinity) - (b.endsAt?.getTime() ?? Infinity));
+      }
+      total = eligibleRows.length;
+      campaigns = eligibleRows.slice((parsed.page - 1) * PAGE_SIZE, parsed.page * PAGE_SIZE) as CampaignCardData[];
     } catch {
-      const rows = filterStaticList(showcaseCampaigns, parsed);
-      total = rows.length;
-      categories = [...new Set(showcaseCampaigns.map((c) => c.category))].sort();
-      languages = [...new Set(showcaseCampaigns.flatMap((c) => c.languages))].sort();
-      regions = [...new Set(showcaseCampaigns.flatMap((c) => c.regions))].sort();
-      campaigns = rows.slice((parsed.page - 1) * PAGE_SIZE, parsed.page * PAGE_SIZE);
+      if (process.env.NODE_ENV === "production") {
+        databaseUnavailable = true;
+        campaigns = [];
+        total = 0;
+        categories = [];
+        languages = [];
+        regions = [];
+      } else {
+        const rows = filterStaticList(showcaseCampaigns, parsed);
+        total = rows.length;
+        categories = [...new Set(showcaseCampaigns.map((c) => c.category))].sort();
+        languages = [...new Set(showcaseCampaigns.flatMap((c) => c.languages))].sort();
+        regions = [...new Set(showcaseCampaigns.flatMap((c) => c.regions))].sort();
+        campaigns = rows.slice((parsed.page - 1) * PAGE_SIZE, parsed.page * PAGE_SIZE);
+      }
     }
   }
 
@@ -184,7 +205,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     },
   ];
 
-  const paginationNode = pageCount > 1 ? (
+  const paginationNode = pageCount > 1 && !databaseUnavailable ? (
     <nav className="ed-hub-pagination" aria-label="Campaign pages">
       {parsed.page > 1 && (
         <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page - 1, isLocalReferencePreview)}>
@@ -200,7 +221,17 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     </nav>
   ) : null;
 
-  const emptyNode = (
+  const emptyNode = databaseUnavailable ? (
+    <div style={{ padding: "56px 0" }} role="alert">
+      <h2 style={{ fontSize: 28 }}>PACLIPS campaigns are temporarily unavailable.</h2>
+      <p style={{ marginTop: 8, color: "var(--ink-2)" }}>We could not load the live campaign database. External drops remain independent of PACLIPS pools.</p>
+    </div>
+  ) : total === 0 && !hasActiveFilters ? (
+    <div style={{ padding: "56px 0" }}>
+      <h2 style={{ fontSize: 28 }}>No funded PACLIPS campaigns are published right now.</h2>
+      <p style={{ marginTop: 8, color: "var(--ink-2)" }}>We publish a PACLIPS campaign only after its prize pool is confirmed funded and its terms are reviewed. Switch to Global Drops for external partner offers.</p>
+    </div>
+  ) : (
     <div style={{ padding: "56px 0" }}>
       <h2 style={{ fontSize: 28 }}>No briefs match those filters.</h2>
       <p style={{ marginTop: 8, color: "var(--ink-2)" }}>Clear a filter or widen your search.</p>
@@ -220,7 +251,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             <h1>
               Active <span className="serif-italic" style={{ color: "var(--cobalt)" }}>briefs.</span>
             </h1>
-            <p>Switch cleanly between 0%-fee PACLIPS PKR pools and paginated global USD clipping drops.</p>
+            <p>Browse funded PACLIPS campaigns and external USD drops. Creator fees and payment rules are shown on each PACLIPS brief.</p>
           </div>
           <div className="ed-aside-rule">
             <span className="ed-label">OPPORTUNITIES LIVE</span>
@@ -243,7 +274,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             pageCount={pageCount}
             searchQuery={parsed.q}
             hasActiveFilters={hasActiveFilters}
-            filterSlot={<CampaignFilters values={filters} categories={categories} languages={languages} regions={regions} preview={isLocalReferencePreview} />}
+            filterSlot={databaseUnavailable ? null : <CampaignFilters values={filters} categories={categories} languages={languages} regions={regions} preview={isLocalReferencePreview} />}
             paginationSlot={paginationNode}
             emptySlot={emptyNode}
             externalDrops={externalOpportunities}

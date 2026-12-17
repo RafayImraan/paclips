@@ -4,8 +4,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { requireRole } from "@/lib/authz";
-import { campaignPoolCents } from "@/lib/campaign-economics";
+import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { botRiskScore, postHandleFromUrl, submissionPrecheck } from "@/lib/submission-review";
 import { prisma } from "@/lib/prisma";
 import { enqueueAgentEvent } from "@/server/agent/webhooks";
@@ -27,14 +28,43 @@ function parsePostUrls(formData: FormData) {
 
 export type CreatorActionState = { ok: boolean; message: string };
 
+type CampaignReviewContext = { brandId: string; title: string; reviewMode: "ADMIN" | "BRAND" };
+
+async function notifyCampaignReviewers(
+  tx: Prisma.TransactionClient,
+  campaign: CampaignReviewContext,
+  title: string,
+  body: string,
+) {
+  const reviewers = campaign.reviewMode === "ADMIN"
+    ? await tx.user.findMany({ where: { role: "ADMIN", suspendedAt: null }, select: { id: true } })
+    : await tx.user.findMany({
+        where: {
+          suspendedAt: null,
+          OR: [
+            { ownedBrands: { some: { id: campaign.brandId } } },
+            { brandMemberships: { some: { brandId: campaign.brandId, role: { in: ["ADMIN", "MODERATOR"] } } } },
+          ],
+        },
+        select: { id: true },
+      });
+
+  if (reviewers.length) {
+    await tx.notification.createMany({
+      data: reviewers.map((reviewer) => ({ userId: reviewer.id, type: "SUBMISSION" as const, title, body })),
+    });
+  }
+}
+
 export async function joinCampaign(_previous: CreatorActionState, formData: FormData): Promise<CreatorActionState> {
   const user = await requireRole("CREATOR");
   const parsed = z.object({ campaignId: idSchema, inviteToken: z.string().max(100).optional().default("") }).safeParse({ campaignId: formData.get("campaignId"), inviteToken: formData.get("inviteToken") ?? "" });
   if (!parsed.success) return { ok: false, message: "This campaign link is invalid." };
   await applyReviewSla(parsed.data.campaignId);
   const now = new Date();
-  const campaign = await prisma.campaign.findFirst({ where: { id: parsed.data.campaignId, status: "ACTIVE", AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }] }, select: { id: true, title: true, accessType: true, inviteToken: true, budgetPausedByOverdue: true } });
+  const campaign = await prisma.campaign.findFirst({ where: { id: parsed.data.campaignId, status: "ACTIVE", brand: { slug: { not: "paclips-house" } }, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }] }, select: { id: true, title: true, accessType: true, inviteToken: true, budgetPausedByOverdue: true, targetPrizePoolCents: true, budgetCents: true, fundedCents: true, fundingConfirmedAt: true, termsReviewedAt: true } });
   if (!campaign) return { ok: false, message: "This campaign is no longer open to join." };
+  if (!isCampaignReadyForCreators(campaign)) return { ok: false, message: "This campaign is waiting for final PACLIPS review and confirmed full funding." };
   if (campaign.budgetPausedByOverdue) return { ok: false, message: "This campaign is paused until its submission review queue catches up." };
   if (campaign.accessType === "PRIVATE" && !constantTimeEqual(parsed.data.inviteToken, campaign.inviteToken)) return { ok: false, message: "This private campaign requires a valid invite link." };
   if (campaign.accessType === "APPLICATION") return { ok: false, message: "This campaign requires an application. Use the application form on its campaign page." };
@@ -60,8 +90,9 @@ export async function applyToCampaign(_previous: CreatorActionState, formData: F
   const account = await prisma.socialAccount.findFirst({ where: { id: parsed.data.socialAccountId, verified: true, creatorProfile: { userId: user.id } }, select: { id: true, platform: true } });
   if (!account) return { ok: false, message: "Applications require one of your connected, verified accounts." };
   await applyReviewSla(parsed.data.campaignId);
-  const campaign = await prisma.campaign.findFirst({ where: { id: parsed.data.campaignId, status: "ACTIVE", accessType: "APPLICATION", platforms: { has: account.platform }, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: new Date() } }] }] }, select: { id: true, title: true, applicationQuestions: true, budgetPausedByOverdue: true } });
+  const campaign = await prisma.campaign.findFirst({ where: { id: parsed.data.campaignId, status: "ACTIVE", accessType: "APPLICATION", platforms: { has: account.platform }, brand: { slug: { not: "paclips-house" } }, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: new Date() } }] }] }, select: { id: true, title: true, brandId: true, reviewMode: true, applicationQuestions: true, budgetPausedByOverdue: true, targetPrizePoolCents: true, budgetCents: true, fundedCents: true, fundingConfirmedAt: true, termsReviewedAt: true } });
   if (!campaign) return { ok: false, message: "This application is unavailable or the account platform is not eligible." };
+  if (!isCampaignReadyForCreators(campaign)) return { ok: false, message: "This campaign is waiting for final PACLIPS review and confirmed full funding." };
   if (campaign.budgetPausedByOverdue) return { ok: false, message: "This campaign is paused until its submission review queue catches up." };
   const normalizedAnswers: Record<string, string> = {};
   for (const question of campaign.applicationQuestions) {
@@ -73,10 +104,12 @@ export async function applyToCampaign(_previous: CreatorActionState, formData: F
     await prisma.$transaction(async (tx) => {
       const application = await tx.campaignApplication.create({ data: { campaignId: campaign.id, userId: user.id, socialAccountId: account.id, answers: normalizedAnswers } });
       await tx.auditLog.create({ data: { actorId: user.id, action: "CREATOR_CAMPAIGN_APPLIED", entityType: "CAMPAIGN_APPLICATION", entityId: application.id } });
-      const admins = await tx.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
-      if (admins.length) {
-        await tx.notification.createMany({ data: admins.map((admin) => ({ userId: admin.id, type: "SUBMISSION" as const, title: "Campaign application submitted", body: `A creator applied to “${campaign.title}” and is waiting for review.` })) });
-      }
+      await notifyCampaignReviewers(
+        tx,
+        campaign,
+        "Campaign application submitted",
+        `A creator applied to “${campaign.title}” and is waiting for review.`,
+      );
     });
   } catch {
     return { ok: false, message: "You already applied or the application could not be saved." };
@@ -104,7 +137,7 @@ function platformForPost(rawUrl: string): { platform: "TIKTOK" | "INSTAGRAM" | "
   } catch { return null; }
 }
 
-const campaignSelect = { title: true, requireVerifiedSocial: true, trackFromSubmission: true, submissionWindowMinutes: true, requirePostingOtp: true, allowResubmission: true, reviewMode: true, platforms: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, draftApprovalRequired: true, autoFlagThreshold: true, reviewDeadlineHours: true, budgetPausedByOverdue: true } as const;
+const campaignSelect = { title: true, brandId: true, brand: { select: { slug: true } }, reviewMode: true, requireVerifiedSocial: true, trackFromSubmission: true, submissionWindowMinutes: true, requirePostingOtp: true, allowResubmission: true, platforms: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, fundedCents: true, fundingConfirmedAt: true, termsReviewedAt: true, draftApprovalRequired: true, autoFlagThreshold: true, reviewDeadlineHours: true, budgetPausedByOverdue: true } as const;
 
 type Baseline = { baselineViews: number; flags: string[]; baselineSnapshot?: { views: number; source: string }; error?: string };
 
@@ -190,8 +223,9 @@ export async function submitClip(_previous: CreatorActionState, formData: FormDa
   if (new Set(validPosts.map((post) => post.platform)).size > 1) return { ok: false, message: "Submit links from one platform at a time." };
   const platform = validPosts[0].platform;
   const now = new Date();
-  const member = await prisma.campaignMember.findFirst({ where: { campaignId: parsed.data.campaignId, userId: user.id, status: { in: ["JOINED", "ACTIVE"] }, campaign: { status: "ACTIVE", platforms: { has: platform }, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }] } }, select: { campaignId: true, campaign: { select: campaignSelect } } });
+  const member = await prisma.campaignMember.findFirst({ where: { campaignId: parsed.data.campaignId, userId: user.id, status: { in: ["JOINED", "ACTIVE"] }, campaign: { status: "ACTIVE", platforms: { has: platform }, brand: { slug: { not: "paclips-house" } }, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }] } }, select: { campaignId: true, campaign: { select: campaignSelect } } });
   if (!member) return { ok: false, message: "Join this campaign first and use one of its supported platforms." };
+  if (!isCampaignReadyForCreators(member.campaign)) return { ok: false, message: "This campaign is not accepting clips until PACLIPS review and full funding are confirmed." };
   if (member.campaign.budgetPausedByOverdue) return { ok: false, message: "This campaign is paused until its review queue catches up." };
   if (campaignPoolCents(member.campaign) > 0 && member.campaign.spentCents >= campaignPoolCents(member.campaign)) return { ok: false, message: "This campaign's prize pool has been fully used and is not accepting new clips." };
   let draft: { id: string; socialAccountId: string | null } | null = null;
@@ -286,8 +320,12 @@ export async function submitClip(_previous: CreatorActionState, formData: FormDa
       if (draft) await tx.draftSubmission.updateMany({ where: { id: draft.id, status: "APPROVED" }, data: { status: "POSTED" } });
       const manual = rows.filter((_, index) => !ready[index].autoApprove);
       if (manual.length) {
-        const admins = await tx.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
-        if (admins.length) await tx.notification.createMany({ data: admins.map((admin) => ({ userId: admin.id, type: "SUBMISSION" as const, title: "Clips submitted for review", body: `${manual.length} new clip${manual.length > 1 ? "s" : ""} for “${member.campaign.title}” are waiting in the review queue.` })) });
+        await notifyCampaignReviewers(
+          tx,
+          member.campaign,
+          "Clips submitted for review",
+          `${manual.length} new clip${manual.length > 1 ? "s" : ""} for “${member.campaign.title}” are waiting in the review queue.`,
+        );
       }
       return rows;
     });
@@ -317,7 +355,9 @@ export async function submitClip(_previous: CreatorActionState, formData: FormDa
     }
   }
   revalidatePath("/dashboard");
+  revalidatePath("/admin");
   revalidatePath("/admin/submissions");
+  revalidatePath("/brand");
   revalidatePath("/campaigns");
   const flaggedCount = ready.filter((item) => item.risky).length;
   return { ok: true, message: `${created.length} clip${created.length > 1 ? "s" : ""} submitted. ${approved.length} approved automatically${flaggedCount ? ` · ${flaggedCount} flagged for bot-risk review` : ""}${created.length > approved.length ? " · remaining clips are in review" : ""}.` };
@@ -332,7 +372,9 @@ export async function resubmitClip(_previous: CreatorActionState, formData: Form
   const parent = await prisma.submission.findFirst({ where: { id: parsed.data.submissionId, userId: user.id }, select: { id: true, campaignId: true, url: true, version: true, status: true, appealStatus: true, resubmissions: { select: { id: true }, take: 1 }, campaign: { select: campaignSelect } } });
   if (!parent || !(parent.status === "REJECTED" || parent.appealStatus === "UPHELD")) return { ok: false, message: "Only a rejected clip can be resubmitted." };
   await applyReviewSla(parent.campaignId);
+  if (parent.campaign.brand.slug === "paclips-house") return { ok: false, message: "PACLIPS House launch briefs are paused while waiting for a client-funded campaign." };
   if (!parent.campaign.allowResubmission) return { ok: false, message: "This campaign does not allow resubmissions." };
+  if (!isCampaignReadyForCreators(parent.campaign)) return { ok: false, message: "This campaign is not accepting resubmissions until PACLIPS review and full funding are confirmed." };
   if (parent.campaign.budgetPausedByOverdue) return { ok: false, message: "This campaign is paused until its review queue catches up." };
   if (parent.resubmissions.length) return { ok: false, message: "This clip already has a resubmission." };
   if (post.canonicalUrl === parent.url) return { ok: false, message: "Use a new post URL for the resubmission." };
@@ -396,8 +438,12 @@ export async function resubmitClip(_previous: CreatorActionState, formData: Form
       await tx.submissionFeedback.create({ data: { submissionId: submission.id, actorId: user.id, kind: "RESUBMISSION_NOTE", note: parsed.data.note } });
       await tx.auditLog.create({ data: { actorId: user.id, action: "CREATOR_SUBMISSION_RESUBMITTED", entityType: "SUBMISSION", entityId: submission.id, details: { parentSubmissionId: parent.id, version: submission.version, autoApprove, confidence: precheck.confidence } } });
       if (!autoApprove) {
-        const admins = await tx.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
-        if (admins.length) await tx.notification.createMany({ data: admins.map((admin) => ({ userId: admin.id, type: "SUBMISSION" as const, title: "Creator resubmitted a clip", body: `A creator resubmitted a clip for “${parent.campaign.title}” with a note for review.` })) });
+        await notifyCampaignReviewers(
+          tx,
+          parent.campaign,
+          "Creator resubmitted a clip",
+          `A creator resubmitted a clip for “${parent.campaign.title}” with a note for review.`,
+        );
       }
       return submission.id;
     });

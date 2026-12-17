@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowUpRight, Check, LayoutGrid, List, Search, SlidersHorizontal } from "lucide-react";
 import { CampaignCard, type CampaignCardData } from "@/components/campaigns/CampaignCard";
 import {
@@ -114,7 +115,7 @@ export function CampaignBoardHub({
             className={`ed-hub-tab${tab === "paclips" ? " is-active" : ""}`}
             onClick={() => setTab("paclips")}
           >
-            <span>PACLIPS Pools (0% Fee)</span>
+            <span>PACLIPS Campaigns</span>
             <em className="mono">{totalPaclips}</em>
           </button>
           <button
@@ -153,7 +154,7 @@ export function CampaignBoardHub({
         </div>
       </div>
 
-      {/* TAB 1: PACLIPS DIRECT 0%-FEE POOLS */}
+      {/* TAB 1: PACLIPS CAMPAIGNS */}
       {tab === "paclips" && (
         <div>
           {totalPaclips >= 7 || hasActiveFilters ? (
@@ -174,7 +175,7 @@ export function CampaignBoardHub({
                 <span>
                   Showing <strong className="mono" style={{ color: "var(--ink)" }}>{totalPaclips}</strong>{" "}
                   active {totalPaclips === 1 ? "brief" : "briefs"}
-                  {searchQuery ? ` for “${searchQuery}”` : ""} · 0% creator fee
+                  {searchQuery ? ` for “${searchQuery}”` : ""} · fee shown on each brief
                 </span>
                 {pageCount > 1 && (
                   <span className="mono">
@@ -321,7 +322,7 @@ export function CampaignBoardHub({
                       className="ed-partner-photo"
                       aria-label={`Open ${item.title} on ${item.platformName}`}
                     >
-                      <img src={resolveExternalImage(item)} alt={`${item.title} visual`} loading="lazy" />
+                      <Image src={resolveExternalImage(item)} alt={`${item.title} visual`} width={800} height={600} sizes="(max-width: 720px) 100vw, 50vw" unoptimized loading="lazy" />
                       <span className={`ed-photo-stamp${item.type === "CLIPPING" ? " is-clipping" : ""}`}>
                         EXTERNAL · {item.type}
                       </span>

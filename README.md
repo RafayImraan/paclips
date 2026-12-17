@@ -11,10 +11,15 @@ Production-ready Next.js app (App Router) for paid creator campaigns.
 2. Install dependencies: `npm ci`
 3. Generate Prisma client: `npm run db:generate`
 4. Apply migrations: `npm run db:migrate` (dev) or `npm run db:deploy` (prod)
-5. (Optional) Seed data: `npm run db:seed`
+5. (Local development only) Seed demo data: `npm run db:seed`. Never run the demo seed against production.
 6. Start dev server: `npm run dev`
 
-## Production build
+## Production build and checks
+- `npm run launch:check` (validates required production environment variables without printing their values)
+- `npm run typecheck`
+- `npm run lint`
+- `npm test`
+- `npm run test:e2e` (after installing Playwright Chromium and its OS dependencies)
 - `npm run build`
 - `npm run start`
 

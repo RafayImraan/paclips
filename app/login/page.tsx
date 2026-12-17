@@ -55,8 +55,8 @@ export default async function LoginPage({
           <p>Sign in to open briefs, submit live post URLs, check QA decisions, and track your pool rank.</p>
         </div>
         <div className="ed-process-specs ed-split-specs">
-          <div><small>Qualification</small><strong>20,000+ views</strong></div>
-          <div><small>QA Review</small><strong>28–48 hours</strong></div>
+          <div><small>Qualification</small><strong>See campaign brief</strong></div>
+          <div><small>Review target</small><strong>See campaign brief</strong></div>
         </div>
       </section>
 

@@ -1,12 +1,12 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight } from "lucide-react";
-import { siteConfig } from "@/content/site.config";
 import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const metadata = {
-  title: "For Creators — Earn PKR Editing Clips & UGC (0% Fee)",
+  title: "For Creators — Earn PKR Editing Clips & UGC",
   description:
-    "Join paid clipping and UGC campaigns in Pakistan on PACLIPS. Keep 100% of your PKR prize pool share (0% creator fee) across Instagram Reels, TikTok & YouTube Shorts.",
+    "Join funded clipping and UGC campaigns in Pakistan. Each PACLIPS brief shows its creator fee, eligibility rules, and payout terms before you join.",
   alternates: { canonical: "/for-creators" },
 };
 
@@ -22,7 +22,7 @@ export default function ForCreatorsPage() {
       name: "PACLIPS Paid Creator Campaigns",
       provider: { "@type": "Organization", name: "PACLIPS", url: absoluteUrl("/") },
       areaServed: "Pakistan",
-      description: "Paid short-form clipping and UGC campaigns for Pakistani creators with 0% creator fee and JazzCash/Bank payouts.",
+      description: "Funded short-form clipping and UGC campaigns for Pakistani creators, with campaign-specific creator fees and payout terms disclosed on each brief.",
     },
   ];
 
@@ -47,18 +47,18 @@ export default function ForCreatorsPage() {
           </div>
           <div className="ed-aside-rule ed-aside-stack">
             <div><span className="ed-label">PLATFORMS</span><div className="mono" style={{ fontWeight: 700, marginTop: 3 }}>Instagram · TikTok · YouTube</div></div>
-            <div><span className="ed-label">QUALIFICATION</span><div className="mono" style={{ fontWeight: 700, marginTop: 3 }}>{siteConfig.eligibleViewsThreshold.toLocaleString()} eligible views</div></div>
-            <div><span className="ed-label">QA TURNAROUND</span><div className="mono" style={{ fontWeight: 700, marginTop: 3 }}>{siteConfig.reviewWindow}</div></div>
-            <div><span className="ed-label">POOL RANGE</span><div className="mono" style={{ fontWeight: 700, marginTop: 3 }}>PKR 20,000 – 80,000</div></div>
+            <div><span className="ed-label">QUALIFICATION</span><div className="mono" style={{ fontWeight: 700, marginTop: 3 }}>Per campaign brief</div></div>
+            <div><span className="ed-label">REVIEW TARGET</span><div className="mono" style={{ fontWeight: 700, marginTop: 3 }}>Per campaign brief</div></div>
+            <div><span className="ed-label">CAMPAIGN TERMS</span><div className="mono" style={{ fontWeight: 700, marginTop: 3 }}>See each funded brief</div></div>
           </div>
         </div>
       </section>
 
       <section className="ed-strip-band" aria-label="Featured creator campaign visuals">
         <div className="ed-wrap ed-photo-strip">
-          <figure><img src="/images/campaigns/karachi-roast.jpg" alt="Food & beverage campaign" loading="lazy" /><figcaption className="mono">01 · CLIPPING · PKR 80,000</figcaption></figure>
-          <figure><img src="/images/campaigns/velocity-run.jpg" alt="Sports campaign" loading="lazy" /><figcaption className="mono">02 · CLIPPING · PKR 75,000</figcaption></figure>
-          <figure><img src="/images/campaigns/campus-drivers.jpg" alt="Podcast campaign" loading="lazy" /><figcaption className="mono">03 · CLIPPING · PKR 45,000</figcaption></figure>
+          <figure><Image src="/images/campaigns/karachi-roast.jpg" alt="Illustrative food and beverage campaign visual" width={600} height={450} sizes="(max-width: 700px) 100vw, 33vw" unoptimized loading="lazy" /><figcaption className="mono">01 · CLIPPING · FOOD &amp; BEVERAGE</figcaption></figure>
+          <figure><Image src="/images/campaigns/velocity-run.jpg" alt="Illustrative sports campaign visual" width={600} height={450} sizes="(max-width: 700px) 100vw, 33vw" unoptimized loading="lazy" /><figcaption className="mono">02 · CLIPPING · SPORTS</figcaption></figure>
+          <figure><Image src="/images/campaigns/campus-drivers.jpg" alt="Illustrative podcast campaign visual" width={600} height={450} sizes="(max-width: 700px) 100vw, 33vw" unoptimized loading="lazy" /><figcaption className="mono">03 · CLIPPING · PODCAST</figcaption></figure>
         </div>
       </section>
 
@@ -71,7 +71,7 @@ export default function ForCreatorsPage() {
           <div className="ed-index-list">
             <div className="ed-index-row">
               <span className="ed-index-num">01</span>
-              <div><h3>Pick an open brief</h3><p>Check the approved source pack, platform rules, 20,000-view threshold, and funded pool before joining.</p></div>
+              <div><h3>Pick a funded brief</h3><p>Check the exact pool, creator fee, review owner, view threshold, and any supplied source assets before joining.</p></div>
             </div>
             <div className="ed-index-row">
               <span className="ed-index-num">02</span>
@@ -79,7 +79,7 @@ export default function ForCreatorsPage() {
             </div>
             <div className="ed-index-row">
               <span className="ed-index-num">03</span>
-              <div><h3>Track QA and pool rank</h3><p>Human QA verifies submissions in 28–48h. Pass 20,000 eligible views and split the campaign pool proportionally at close.</p></div>
+              <div><h3>Track review and pool share</h3><p>Follow the review status and campaign-specific view threshold. Final shares depend on approved evidence, confirmed funding, and closeout checks.</p></div>
             </div>
           </div>
         </div>

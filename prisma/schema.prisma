@@ -375,7 +375,7 @@ model Campaign {
   earningsWindowDays Int @default(0)
   earningPeriodDays Int @default(0)
   holdDays         Int @default(0)
-  creatorFeeBps    Int @default(1000)
+  creatorFeeBps    Int @default(0)
   submissionWindowMinutes Int? @default(30)
   languages        String[]       @default([])
   regions          String[]       @default([])

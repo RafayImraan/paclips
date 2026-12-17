@@ -1,0 +1,1 @@
+ALTER TABLE "Campaign" ALTER COLUMN "creatorFeeBps" SET DEFAULT 0;

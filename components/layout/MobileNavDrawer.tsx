@@ -33,7 +33,8 @@ export function MobileNavDrawer({
 
   // Auto-close cleanly whenever route changes
   useEffect(() => {
-    setOpen(false);
+    const frame = window.requestAnimationFrame(() => setOpen(false));
+    return () => window.cancelAnimationFrame(frame);
   }, [pathname]);
 
   // Close on Escape key

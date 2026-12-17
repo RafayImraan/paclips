@@ -8,10 +8,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function validSecret(value: string | null) {
-  if (!env.CAMPAIGN_MAINTENANCE_SECRET || !value) return false;
-  const expected = Buffer.from(env.CAMPAIGN_MAINTENANCE_SECRET);
+  const configured = [env.CAMPAIGN_MAINTENANCE_SECRET, env.CRON_SECRET].filter((secret): secret is string => Boolean(secret));
+  if (!value || !configured.length) return false;
   const actual = Buffer.from(value);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
+  return configured.some((secret) => {
+    const expected = Buffer.from(secret);
+    return expected.length === actual.length && timingSafeEqual(expected, actual);
+  });
 }
 
 export async function POST(request: Request) {

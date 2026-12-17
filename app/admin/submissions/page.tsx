@@ -12,7 +12,7 @@ const money = (cents: number) => formatPkr(cents);
 function ClipPreview({ url, platform }: { url: string; platform: string }) {
   const embedId = youtubeEmbedId(url);
   if (embedId) {
-    return <div className="admin-preview"><iframe src={`https://www.youtube-nocookie.com/embed/${embedId}`} title="Public clip preview" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowFullScreen /></div>;
+    return <><div className="admin-preview"><iframe src={`https://www.youtube-nocookie.com/embed/${embedId}`} title="Public clip preview" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowFullScreen /></div><a href={url} target="_blank" rel="noopener noreferrer" className="admin-preview-link">Open original YouTube post ↗</a></>;
   }
   return <div className="admin-preview"><a href={url} target="_blank" rel="noopener noreferrer" className="admin-preview-link">Open {platform.toLowerCase()} post ↗</a></div>;
 }

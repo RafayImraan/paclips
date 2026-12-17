@@ -9,6 +9,8 @@ import {
 import { calculatePrizePoolEarnings } from "../server/campaigns/economics";
 import { matchAssistantQuery } from "../content/assistant-kb";
 import { computeCreatorTier } from "../lib/creator-tier";
+import { isCampaignReadyForCreators } from "../lib/campaign-economics";
+import { missingRequiredEnvironmentVariables } from "../lib/required-env";
 import { env } from "../lib/env";
 
 describe("Security invariants & defaults", () => {
@@ -82,6 +84,39 @@ describe("Security invariants & defaults", () => {
     const res = await readBoundedJson(req, 1024);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.status).toBe(413);
+  });
+});
+
+describe("Campaign launch and funding safety", () => {
+  const readyCampaign = {
+    targetPrizePoolCents: 3_000_000,
+    budgetCents: 3_000_000,
+    fundedCents: 3_000_000,
+    fundingConfirmedAt: new Date("2026-12-17T12:00:00Z"),
+    termsReviewedAt: new Date("2026-12-17T12:00:00Z"),
+  };
+
+  it("requires full confirmed funding and reviewed terms before creators can join", () => {
+    expect(isCampaignReadyForCreators(readyCampaign)).toBe(true);
+    expect(isCampaignReadyForCreators({ ...readyCampaign, fundedCents: 2_999_999 })).toBe(false);
+    expect(isCampaignReadyForCreators({ ...readyCampaign, fundingConfirmedAt: null })).toBe(false);
+    expect(isCampaignReadyForCreators({ ...readyCampaign, termsReviewedAt: null })).toBe(false);
+  });
+
+  it("rejects placeholder production environment values", () => {
+    const valid = {
+      DATABASE_URL: "postgresql://user:pass@db.paclips.net:6543/app?pgbouncer=true",
+      AUTH_SECRET: "a-secure-test-secret-that-is-longer-than-thirty-two-characters",
+      NEXT_PUBLIC_SITE_URL: "https://www.paclips.com",
+      NEXT_PUBLIC_CONTACT_EMAIL: "team@paclips.com",
+      PAYOUT_METHOD_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+      CRON_SECRET: "cron-secret-for-unit-tests-only",
+      AUTH_GOOGLE_ID: "client-id",
+      AUTH_GOOGLE_SECRET: "client-secret",
+    };
+    expect(missingRequiredEnvironmentVariables(valid, "production")).toEqual([]);
+    expect(missingRequiredEnvironmentVariables({ ...valid, NEXT_PUBLIC_SITE_URL: "https://your-domain.example" }, "production")).toContain("NEXT_PUBLIC_SITE_URL (real https URL)");
+    expect(missingRequiredEnvironmentVariables({ ...valid, NEXT_PUBLIC_CONTACT_EMAIL: "hello@example.com" }, "production")).toContain("NEXT_PUBLIC_CONTACT_EMAIL (real monitored address)");
   });
 });
 

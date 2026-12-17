@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { agentJsonError, authenticateAgent, auditAgent, type AgentScope } from "@/server/agent/auth";
 import { AGENT_EVENT_TYPES, enqueueAgentEvent } from "@/server/agent/webhooks";
 import { resolvePublicAddress } from "@/server/security/public-network";
+import { readBoundedJson } from "@/server/security/guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,10 +28,9 @@ function scopeFor(resource: string[], method: string): AgentScope | null {
 }
 
 async function safeBody(request: NextRequest) {
-  const raw = await request.text();
-  if (raw.length > 50_000) throw new Error("PAYLOAD_TOO_LARGE");
-  const data: unknown = JSON.parse(raw);
-  return z.record(z.string(), z.unknown()).parse(data);
+  const parsed = await readBoundedJson(request, 50_000);
+  if (!parsed.ok) throw new Error(parsed.status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_JSON");
+  return z.record(z.string(), z.unknown()).parse(parsed.data);
 }
 
 export async function GET(request: NextRequest, context: { params: Promise<{ resource: string[] }> }) {

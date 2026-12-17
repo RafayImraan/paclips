@@ -4,6 +4,7 @@ const placeholderDomains = [
   "example.net",
   "your-domain.com",
   "yourdomain.com",
+  "example",
 ];
 
 export function isPlaceholderDomain(hostname: string) {

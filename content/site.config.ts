@@ -13,7 +13,7 @@ export const siteConfig = {
   eligibleViewsThreshold: 20_000,
   minimumPayoutPkr: 20_000,
   maximumPayoutPkr: 80_000,
-  reviewWindow: "28–48 hours",
+  reviewWindow: "Per campaign brief",
   supportedPlatforms: ["Instagram", "TikTok", "YouTube"],
 } as const;
 

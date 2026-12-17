@@ -28,6 +28,7 @@ const environmentSchema = z.object({
   AUTO_APPROVE_SUBMISSIONS: z.enum(["true", "false"]).default("false"),
   LEAD_AUTO_EMAIL_ENABLED: z.enum(["true", "false"]).default("false"),
   CAMPAIGN_MAINTENANCE_SECRET: optionalValue,
+  CRON_SECRET: optionalValue,
   LEAD_PROXY_HMAC_SECRET: optionalValue,
   LEAD_SITE_CONTEXT_PROVIDER: z.enum(["mock", "http"]).default("http"),
   PAYMENT_PROVIDER: z.enum(["manual", "stripe"]).default("manual"),

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowUpRight, Check } from "lucide-react";
 import { campaignPoolCents } from "@/lib/campaign-economics";
 import { formatPkr } from "@/lib/money";
@@ -18,6 +19,7 @@ export type CampaignCardData = {
   targetPrizePoolCents?: number | null;
   entryViewsThreshold?: number | null;
   spentCents: number;
+  creatorFeeBps?: number;
   thumbnail?: string | null;
   endsAt: Date | null;
   brand: { name: string; verified: boolean };
@@ -62,6 +64,11 @@ function shortPlatform(platform: string) {
   return "TT";
 }
 
+function creatorFeeLabel(feeBps = 0) {
+  const percent = feeBps / 100;
+  return `${Number.isInteger(percent) ? percent : percent.toFixed(2)}%`;
+}
+
 export function CampaignCard({ campaign }: { campaign: CampaignCardData }) {
   const poolCents = campaignPoolCents(campaign);
   const threshold = campaign.entryViewsThreshold || 20_000;
@@ -80,7 +87,7 @@ export function CampaignCard({ campaign }: { campaign: CampaignCardData }) {
         className="ed-card-photo"
         aria-label={`View ${campaign.title}`}
       >
-        <img src={coverSrc} alt={`${campaign.title} campaign visual`} loading="lazy" />
+        <Image src={coverSrc} alt={`${campaign.title} campaign visual`} width={900} height={675} sizes="(max-width: 720px) 100vw, (max-width: 1100px) 50vw, 33vw" unoptimized loading="lazy" />
         <span className={`ed-photo-stamp${campaign.type === "CLIPPING" ? " is-clipping" : ""}`}>
           {campaign.type === "CLIPPING" ? "Clipping" : "UGC"}
         </span>
@@ -126,6 +133,10 @@ export function CampaignCard({ campaign }: { campaign: CampaignCardData }) {
           <div>
             <small>Qualifies at</small>
             <strong>{threshold.toLocaleString("en-US")} views</strong>
+          </div>
+          <div className="ed-card-fee">
+            <small>Creator fee</small>
+            <strong>{creatorFeeLabel(campaign.creatorFeeBps)}</strong>
           </div>
         </div>
 

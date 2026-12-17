@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 export default function GlobalError({
   reset,
 }: {
@@ -28,12 +30,12 @@ export default function GlobalError({
               >
                 Try again
               </button>
-              <a
+              <Link
                 href="/"
                 style={{ minHeight: 44, padding: "0 20px", display: "inline-flex", alignItems: "center", border: "1px solid rgba(11,14,20,0.28)", borderRadius: 4, color: "#0b0e14", textDecoration: "none", fontWeight: 700 }}
               >
                 Go home
-              </a>
+              </Link>
             </div>
           </section>
         </main>
