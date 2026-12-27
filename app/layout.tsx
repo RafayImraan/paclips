@@ -7,6 +7,7 @@ import { HeaderActions } from "@/components/layout/HeaderActions";
 import { BrandInquiryDialog, BrandInquiryTrigger } from "@/components/leads/BrandInquiryDialog";
 import { MotionEngine } from "@/components/public/MotionEngine";
 import { LaunchCountdown } from "@/components/public/LaunchCountdown";
+import { LaunchMoneyRain } from "@/components/public/LaunchMoneyRain";
 import { PageTransition } from "@/components/PageTransition";
 import { siteConfig } from "@/content/site.config";
 import { SITE_URL, organizationJsonLd, safeJsonLd, websiteJsonLd } from "@/lib/seo";
@@ -202,9 +203,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <div className="launch-lock-scanline" />
               <span className="launch-lock-watermark">01</span>
             </div>
+            <LaunchMoneyRain />
             <section className="launch-lock-panel">
               <div className="launch-lock-panel-sheen" aria-hidden="true" />
-              <span className="launch-lock-mark"><span className="launch-lock-mark-index" aria-hidden="true">01</span>PACLIPS <span className="launch-lock-mark-separator">/</span> NEW ERA</span>
+              <div className="launch-lockup">
+                <PaclipsLogo variant="dark" />
+              </div>
               <h1 className="launch-lock-title" id="launch-lock-title" aria-label="PACLIPS — A New Era Unfolds on 01.01.2027.">
                 <span className="launch-lock-title-line">PACLIPS <span className="launch-lock-dash">—</span> A New Era</span>
                 <span className="launch-lock-title-line">Unfolds on</span>
