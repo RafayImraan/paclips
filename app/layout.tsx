@@ -6,10 +6,13 @@ import { SiteNav } from "@/components/layout/SiteNav";
 import { HeaderActions } from "@/components/layout/HeaderActions";
 import { BrandInquiryDialog, BrandInquiryTrigger } from "@/components/leads/BrandInquiryDialog";
 import { MotionEngine } from "@/components/public/MotionEngine";
+import { LaunchCountdown } from "@/components/public/LaunchCountdown";
 import { PageTransition } from "@/components/PageTransition";
 import { siteConfig } from "@/content/site.config";
 import { SITE_URL, organizationJsonLd, safeJsonLd, websiteJsonLd } from "@/lib/seo";
+import { isLaunchModeEnabled } from "@/lib/launch-mode";
 import "./paclips-editorial.css";
+import "./launch-mode.css";
 
 const redHatDisplay = Red_Hat_Display({
   weight: ["400", "500", "600", "700", "800", "900"],
@@ -39,14 +42,17 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
 });
 
+const launchMode = isLaunchModeEnabled();
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "PACLIPS — Paid Short-Form Clipping & UGC Campaigns in Pakistan",
+    default: launchMode ? "PACLIPS — A New Era Unfolds on 01.01.2027." : "PACLIPS — Paid Short-Form Clipping & UGC Campaigns in Pakistan",
     template: "%s — PACLIPS",
   },
-  description:
-    "Earn PKR from funded short-form clipping and UGC campaigns across Instagram Reels, TikTok, and YouTube Shorts. Campaign fees and payout rules are shown on every brief.",
+  description: launchMode
+    ? "PACLIPS — A New Era Unfolds on 01.01.2027."
+    : "Earn PKR from funded short-form clipping and UGC campaigns across Instagram Reels, TikTok, and YouTube Shorts. Campaign fees and payout rules are shown on every brief.",
   applicationName: "PACLIPS",
   keywords: [
     "PACLIPS",
@@ -63,24 +69,27 @@ export const metadata: Metadata = {
   creator: "PACLIPS",
   publisher: "PACLIPS",
   category: "Creator Economy & Marketing",
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-      "max-video-preview": -1,
-    },
-  },
+  robots: launchMode
+    ? { index: false, follow: false, googleBot: { index: false, follow: false } }
+    : {
+        index: true,
+        follow: true,
+        googleBot: {
+          index: true,
+          follow: true,
+          "max-image-preview": "large",
+          "max-snippet": -1,
+          "max-video-preview": -1,
+        },
+      },
   ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
     ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
     : {}),
   openGraph: {
-    title: "PACLIPS — Clip It. Post It. Get Paid.",
-    description:
-      "Funded short-form brand briefs for Pakistani editors and creators. Campaign-specific fees, eligibility, and payout terms are shown before creators join.",
+    title: launchMode ? "PACLIPS — A New Era Unfolds on 01.01.2027." : "PACLIPS — Clip It. Post It. Get Paid.",
+    description: launchMode
+      ? "PACLIPS — A New Era Unfolds on 01.01.2027."
+      : "Funded short-form brand briefs for Pakistani editors and creators. Campaign-specific fees, eligibility, and payout terms are shown before creators join.",
     url: SITE_URL,
     siteName: siteConfig.name,
     locale: "en_PK",
@@ -89,9 +98,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "PACLIPS — Clip It. Post It. Get Paid.",
-    description:
-      "Funded paid clipping and UGC campaigns in Pakistan across Instagram Reels, TikTok, and YouTube Shorts, with campaign-specific fees shown upfront.",
+    title: launchMode ? "PACLIPS — A New Era Unfolds on 01.01.2027." : "PACLIPS — Clip It. Post It. Get Paid.",
+    description: launchMode
+      ? "PACLIPS — A New Era Unfolds on 01.01.2027."
+      : "Funded paid clipping and UGC campaigns in Pakistan across Instagram Reels, TikTok, and YouTube Shorts, with campaign-specific fees shown upfront.",
     images: ["/opengraph-image"],
   },
 };
@@ -109,7 +119,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       suppressHydrationWarning
       className={`${redHatDisplay.variable} ${instrumentSerif.variable} ${commissioner.variable} ${jetbrainsMono.variable}`}
     >
-      <body>
+      <body className={launchMode ? "launch-lock-body" : undefined} suppressHydrationWarning>
+        <div className={launchMode ? "launch-lock-underlay" : undefined} aria-hidden={launchMode} inert={launchMode || undefined}>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -151,6 +162,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <ul>
                   <li><Link href="/campaigns">Active briefs</Link></li>
                   <li><Link href="/for-creators">For creators</Link></li>
+                  <li><Link href="/studio">PACLIPS Studio</Link></li>
                   <li><Link href="/for-brands">For brands</Link></li>
                   <li><BrandInquiryTrigger className="">Launch a campaign</BrandInquiryTrigger></li>
                 </ul>
@@ -179,6 +191,36 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </div>
           </div>
         </footer>
+        </div>
+        {launchMode && (
+          <div className="launch-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="launch-lock-title">
+            <div className="launch-lock-visuals" aria-hidden="true">
+              <div className="launch-lock-ambient launch-lock-ambient-one" />
+              <div className="launch-lock-ambient launch-lock-ambient-two" />
+              <div className="launch-lock-frame launch-lock-frame-left"><span>CLIP 001</span><i /><span>00:00:01:24</span></div>
+              <div className="launch-lock-frame launch-lock-frame-right"><span>SEQUENCE</span><i /><span>01 / 01</span></div>
+              <div className="launch-lock-scanline" />
+              <span className="launch-lock-watermark">01</span>
+            </div>
+            <section className="launch-lock-panel">
+              <div className="launch-lock-panel-sheen" aria-hidden="true" />
+              <span className="launch-lock-mark"><span className="launch-lock-mark-index" aria-hidden="true">01</span>PACLIPS <span className="launch-lock-mark-separator">/</span> NEW ERA</span>
+              <h1 className="launch-lock-title" id="launch-lock-title" aria-label="PACLIPS — A New Era Unfolds on 01.01.2027.">
+                <span className="launch-lock-title-line">PACLIPS <span className="launch-lock-dash">—</span> A New Era</span>
+                <span className="launch-lock-title-line">Unfolds on</span>
+                <span className="launch-lock-title-line launch-lock-title-line-date"><span className="launch-lock-date">01.01.2027.</span></span>
+              </h1>
+              <LaunchCountdown />
+              <div className="launch-lock-divider" aria-hidden="true"><span /></div>
+              <p className="launch-lock-copy">The next chapter begins soon.</p>
+              <div className="launch-lock-filmstrip" aria-hidden="true">
+                <span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span />
+                <i />
+              </div>
+              <div className="launch-lock-bottom" aria-hidden="true"><span>BUILT FOR WHAT COMES NEXT</span><i /></div>
+            </section>
+          </div>
+        )}
       </body>
     </html>
   );

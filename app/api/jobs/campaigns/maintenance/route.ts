@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { completeDueCampaigns } from "@/server/campaigns/maintenance";
 import { applyReviewSla } from "@/server/submissions/review-sla";
+import { expireDueContentReviewWindows } from "@/server/submissions/content-review-workflow";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,5 +23,6 @@ export async function POST(request: Request) {
   if (!validSecret(token)) return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: { "cache-control": "no-store" } });
   const maintenance = await completeDueCampaigns();
   const reviewSla = await applyReviewSla();
-  return NextResponse.json({ data: { ...maintenance, reviewSla } }, { headers: { "cache-control": "no-store" } });
+  const contentReviewAccess = await expireDueContentReviewWindows();
+  return NextResponse.json({ data: { ...maintenance, reviewSla, contentReviewAccess } }, { headers: { "cache-control": "no-store" } });
 }

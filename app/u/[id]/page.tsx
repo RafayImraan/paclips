@@ -49,6 +49,8 @@ export default async function CreatorProfilePage({ params }: { params: Promise<{
       platform: string;
       url: string;
       status: string;
+      contentReviewStatus: string;
+      contentReviewPassedAt: Date | null;
       flags: string[];
       baselineViews: number;
       submittedAt: Date;
@@ -83,6 +85,8 @@ export default async function CreatorProfilePage({ params }: { params: Promise<{
             platform: true,
             url: true,
             status: true,
+            contentReviewStatus: true,
+            contentReviewPassedAt: true,
             flags: true,
             baselineViews: true,
             submittedAt: true,
@@ -99,7 +103,8 @@ export default async function CreatorProfilePage({ params }: { params: Promise<{
   if (!user || user.suspendedAt || user.role !== "CREATOR") notFound();
 
   const approved = user.submissions.filter((s) => s.status === "APPROVED");
-  const rejected = user.submissions.filter((s) => s.status === "REJECTED");
+  const contentPassedClips = user.submissions.filter((s) => (s.contentReviewPassedAt !== null && s.contentReviewStatus !== "REJECTED") || (s.contentReviewStatus === "LEGACY" && s.status === "APPROVED"));
+  const rejected = user.submissions.filter((s) => s.contentReviewStatus === "REJECTED" || s.contentReviewStatus === "LEGACY" && s.status === "REJECTED");
   const flagged = user.submissions.filter((s) => s.flags.length > 0);
 
   const approvedWithViews = approved
@@ -112,7 +117,7 @@ export default async function CreatorProfilePage({ params }: { params: Promise<{
   const totalEligibleViews = approvedWithViews.reduce((sum, s) => sum + s.views, 0);
   const verifiedSocials = user.creatorProfile?.socialAccounts ?? [];
   const tier = computeCreatorTier({
-    approvedClips: approved.length,
+    approvedClips: contentPassedClips.length,
     rejectedClips: rejected.length,
     flaggedClips: flagged.length,
     totalEligibleViews,

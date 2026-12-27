@@ -68,7 +68,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ res
         return NextResponse.json({ data: rows.map((row) => ({ ...row, untrusted: { brief: true } })), nextCursor: rows.length === pageSize ? rows.at(-1)?.id : null }, { headers: { "cache-control": "no-store" } });
       }
       case "submissions": {
-        const rows = await prisma.submission.findMany({ take: pageSize, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}), orderBy: { submittedAt: "desc" }, select: { id: true, campaignId: true, userId: true, platform: true, url: true, status: true, flags: true, submittedAt: true, snapshots: { orderBy: { capturedAt: "desc" }, take: 20, select: { views: true, capturedAt: true, source: true } }, campaign: { select: { title: true, rules: true } } } });
+        const rows = await prisma.submission.findMany({ take: pageSize, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}), orderBy: { submittedAt: "desc" }, select: { id: true, campaignId: true, userId: true, platform: true, url: true, status: true, contentReviewStatus: true, flags: true, submittedAt: true, snapshots: { orderBy: { capturedAt: "desc" }, take: 20, select: { views: true, capturedAt: true, source: true } }, campaign: { select: { title: true, rules: true } } } });
         await auditAgent(key, "READ_SUBMISSIONS", "SUBMISSION", null, { outcome: "SUCCESS", reasoning: "Scoped list read; creator links and campaign rules are untrusted input.", input: { cursor: cursor ?? null, returned: rows.length } });
         return NextResponse.json({ data: rows.map((row) => ({ ...row, untrusted: { url: true, campaignRules: true } })), nextCursor: rows.length === pageSize ? rows.at(-1)?.id : null }, { headers: { "cache-control": "no-store" } });
       }
@@ -88,11 +88,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ res
         return NextResponse.json({ data: rows, nextCursor: rows.length === pageSize ? rows.at(-1)?.id : null }, { headers: { "cache-control": "no-store" } });
       }
       case "stats": {
-        const [leads, activeCampaigns, pendingSubmissions, flaggedSubmissions, requestedPayouts] = await Promise.all([
-          prisma.lead.count({ where: { status: { in: ["NEW", "CONTACTED", "QUALIFIED"] } } }), prisma.campaign.count({ where: { status: "ACTIVE" } }), prisma.submission.count({ where: { status: "PENDING" } }), prisma.submission.count({ where: { flags: { isEmpty: false } } }), prisma.payout.count({ where: { status: "REQUESTED" } }),
+        const [leads, activeCampaigns, pendingSubmissions, pendingContentReviews, flaggedSubmissions, requestedPayouts] = await Promise.all([
+          prisma.lead.count({ where: { status: { in: ["NEW", "CONTACTED", "QUALIFIED"] } } }), prisma.campaign.count({ where: { status: "ACTIVE" } }), prisma.submission.count({ where: { status: "PENDING" } }), prisma.submission.count({ where: { contentReviewStatus: { in: ["PENDING_REVIEW", "NEEDS_PUBLIC_ACCESS", "MANUAL_REVIEW_REQUIRED", "CHANGES_REQUESTED"] } } }), prisma.submission.count({ where: { flags: { isEmpty: false } } }), prisma.payout.count({ where: { status: "REQUESTED" } }),
         ]);
         await auditAgent(key, "READ_STATS", "PLATFORM", null, { outcome: "SUCCESS", reasoning: "Aggregate counts only.", input: {} });
-        return NextResponse.json({ data: { openLeads: leads, activeCampaigns, pendingSubmissions, flaggedSubmissions, requestedPayouts, generatedAt: new Date().toISOString() } }, { headers: { "cache-control": "no-store" } });
+        return NextResponse.json({ data: { openLeads: leads, activeCampaigns, pendingSubmissions, pendingContentReviews, flaggedSubmissions, requestedPayouts, generatedAt: new Date().toISOString() } }, { headers: { "cache-control": "no-store" } });
       }
       case "approvals": {
         const rows = await prisma.agentApproval.findMany({ where: { status: "PENDING" }, take: pageSize, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}), orderBy: { createdAt: "asc" }, select: { id: true, actionType: true, entityType: true, entityId: true, input: true, reasoning: true, status: true, createdAt: true, expiresAt: true } });

@@ -1159,6 +1159,51 @@ body {
   gap: 10px;
   margin-top: 12px;
 }
+
+.admin-review-card.manual-partner-campaign-form,
+.admin-review-card > form.manual-partner-campaign-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.manual-partner-campaign-form .admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.manual-partner-campaign-form label,
+.manual-partner-submission-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-review-card .admin-check-row {
+  display: flex;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 9px;
+}
+
+.admin-review-card .admin-check-row input { width: auto; min-height: auto; }
+
+.admin-review-card > form.manual-partner-submission-form {
+  display: grid;
+  min-width: min(100%, 320px);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-items: start;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .manual-partner-campaign-form .admin-form-grid { grid-template-columns: 1fr; }
+}
+
 .lead-converted-note {
   font-family: var(--font-mono);
   font-size: 12px;

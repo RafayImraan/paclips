@@ -50,6 +50,12 @@ const environmentSchema = z.object({
   AGENT_WEBHOOK_DISPATCH_SECRET: optionalValue,
   AGENT_WEBHOOK_ENCRYPTION_KEY: optionalValue,
   AGENT_WEBHOOK_ALLOWED_HOSTS: optionalValue,
+  GOOGLE_SHEET_ID: optionalValue,
+  GOOGLE_SHEETS_API_KEY: optionalValue,
+  GOOGLE_SHEET_NAME: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().default("Submissions"),
+  ),
 });
 
 export const env = environmentSchema.parse(process.env);

@@ -2,16 +2,19 @@ import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl } from "@/lib/seo";
 import { isCampaignReadyForCreators } from "@/lib/campaign-economics";
+import { isLaunchModeEnabled } from "@/lib/launch-mode";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (isLaunchModeEnabled()) return [];
   const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: absoluteUrl("/"), lastModified: now, changeFrequency: "daily", priority: 1.0 },
     { url: absoluteUrl("/campaigns"), lastModified: now, changeFrequency: "daily", priority: 0.95 },
     { url: absoluteUrl("/ask"), lastModified: now, changeFrequency: "weekly", priority: 0.85 },
     { url: absoluteUrl("/for-creators"), lastModified: now, changeFrequency: "weekly", priority: 0.85 },
+    { url: absoluteUrl("/studio"), lastModified: now, changeFrequency: "weekly", priority: 0.8 },
     { url: absoluteUrl("/for-brands"), lastModified: now, changeFrequency: "weekly", priority: 0.85 },
     { url: absoluteUrl("/faq"), lastModified: now, changeFrequency: "monthly", priority: 0.65 },
     { url: absoluteUrl("/contact"), lastModified: now, changeFrequency: "monthly", priority: 0.55 },

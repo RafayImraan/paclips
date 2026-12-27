@@ -2939,28 +2939,6 @@ img, video, svg { display: block; max-width: 100%; }
   text-overflow: ellipsis;
 }
 
-/* Global Drops Controls */
-.ed-ext-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-.ed-ext-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.ed-ext-disclaimer {
-  margin-bottom: 20px;
-  padding: 11px 14px;
-  border-left: 3px solid var(--cobalt);
-  background: var(--white);
-  border-top: 1px solid var(--rule);
-  border-right: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
 @media (max-width: 960px) {
   .ed-compact-head { display: none; }
   .ed-compact-row {
@@ -2973,32 +2951,3 @@ img, video, svg { display: block; max-width: 100%; }
   .ed-compact-sub { white-space: normal; }
 }
 
-/* Photographic Global Partner Cards */
-.ed-partner-card.has-photo {
-  padding: 0;
-  overflow: hidden;
-  gap: 0;
-}
-.ed-partner-photo {
-  position: relative;
-  display: block;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  background: var(--ink);
-}
-.ed-partner-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.65s var(--ease);
-}
-.ed-partner-card.has-photo:hover .ed-partner-photo img { transform: scale(1.05); }
-.ed-partner-card.has-photo:hover .ed-photo-ribbon { transform: translateY(0); }
-.ed-partner-body {
-  padding: 18px 20px 20px;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  gap: 9px;
-}
-.ed-partner-body h3 a:hover { color: var(--cobalt); }

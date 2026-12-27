@@ -16,10 +16,11 @@ type MobileNavDrawerProps = {
 const NAV_ITEMS = [
   { num: "01", href: "/campaigns", label: "Active briefs" },
   { num: "02", href: "/for-creators", label: "For creators" },
-  { num: "03", href: "/for-brands", label: "For brands" },
-  { num: "04", href: "/ask", label: "Ask PACLIPS" },
-  { num: "05", href: "/faq", label: "FAQ" },
-  { num: "06", href: "/contact", label: "Contact" },
+  { num: "03", href: "/studio", label: "PACLIPS Studio" },
+  { num: "04", href: "/for-brands", label: "For brands" },
+  { num: "05", href: "/ask", label: "Ask PACLIPS" },
+  { num: "06", href: "/faq", label: "FAQ" },
+  { num: "07", href: "/contact", label: "Contact" },
 ] as const;
 
 export function MobileNavDrawer({

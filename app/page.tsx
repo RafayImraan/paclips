@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
 import { BrandInquiryTrigger } from "@/components/leads/BrandInquiryDialog";
 import { HeroCinemaStage } from "@/components/public/HeroCinemaStage";
 import { ProcessStudio } from "@/components/public/ProcessStudio";
+import { CampaignNetworkShowcase } from "@/components/public/CampaignNetworkShowcase";
 import { EarningsCalculator } from "@/components/public/EarningsCalculator";
 import { StickyCta } from "@/components/public/StickyCta";
 import { CampaignFilter } from "@/components/public/CampaignFilter";
@@ -191,10 +192,13 @@ export default async function HomePage() {
       {/* 4. FULL-BLEED OBSIDIAN PROCESS STUDIO */}
       <ProcessStudio />
 
-      {/* 5. ARCHITECTURAL POOL-SHARE LEDGER */}
+      {/* 5. CREATOR NETWORK, BRANCHING CLIPPER FLOW & ILLUSTRATIVE CROP DEMO */}
+      <CampaignNetworkShowcase />
+
+      {/* 6. ARCHITECTURAL POOL-SHARE LEDGER */}
       <EarningsCalculator prizePoolMin={2_000_000} prizePoolMax={8_000_000} entryViews={20_000} />
 
-      {/* 6. FULL-BLEED 50/50 ARCHITECTURAL EXPANDING DIPTYCH */}
+      {/* 7. FULL-BLEED 50/50 ARCHITECTURAL EXPANDING DIPTYCH */}
       <section className="ed-diptych" aria-label="Choose your path">
         <article className="ed-diptych-side ed-diptych-creator">
           <span className="ed-diptych-watermark" aria-hidden="true">01</span>
@@ -243,7 +247,7 @@ export default async function HomePage() {
         </article>
       </section>
 
-      {/* 7. HAIRLINE-RULED EDITORIAL FAQ */}
+      {/* 8. HAIRLINE-RULED EDITORIAL FAQ */}
       <section className="ed-section">
         <div className="ed-wrap">
           <div className="ed-faq-grid">
@@ -276,7 +280,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 8. FULL-BLEED CLOSING STATEMENT */}
+      {/* 9. FULL-BLEED CLOSING STATEMENT */}
       <section className="ed-closing-band" id="page-cta">
         <div className="ed-wrap ed-closing-inner">
           <div>

@@ -11,7 +11,7 @@ export default async function AdminHomePage() {
   const admin = await requireRole("ADMIN");
   const [users, brands, campaigns, submissions, requestedPayouts, funding, leads, paid, recentEvents, notifications] = await Promise.all([
     prisma.user.count(), prisma.brand.count({ where: { verified: false } }), prisma.campaign.count({ where: { status: "PENDING_REVIEW" } }),
-    prisma.submission.count({ where: { status: "PENDING" } }), prisma.payout.count({ where: { status: { in: ["REQUESTED", "APPROVED"] } } }),
+    prisma.submission.count({ where: { contentReviewStatus: { in: ["PENDING_REVIEW", "NEEDS_PUBLIC_ACCESS", "MANUAL_REVIEW_REQUIRED", "CHANGES_REQUESTED"] } } }), prisma.payout.count({ where: { status: { in: ["REQUESTED", "APPROVED"] } } }),
     prisma.fundingRequest.count({ where: { status: "REQUESTED" } }), prisma.lead.count({ where: { status: { in: ["NEW", "CONTACTED"] } } }),
     prisma.transaction.aggregate({ where: { type: "CREATOR_PAYOUT" }, _sum: { amountCents: true } }),
     prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 6, include: { actor: { select: { name: true, email: true } } } }),
@@ -19,7 +19,7 @@ export default async function AdminHomePage() {
   ]);
   const unread = notifications.filter((notification) => !notification.readAt).length;
   const priority = [
-    { label: "PRIORITY 01", title: "Review submissions", value: submissions, href: "/admin/submissions", note: "Creator clips waiting for a decision.", cta: "Open submission queue →" },
+    { label: "PRIORITY 01", title: "Review submissions", value: submissions, href: "/admin/submissions", note: "Human content reviews and manual rechecks waiting for action.", cta: "Open submission queue →" },
     { label: "PRIORITY 02", title: "Action payouts", value: requestedPayouts, href: "/admin/payouts", note: "Requests and approved transfers waiting on the team.", cta: "Open payout queue →" },
     { label: "PRIORITY 03", title: "Confirm funding", value: funding, href: "/admin/approvals", note: "Manual brand transfers that need verification.", cta: "Open funding queue →" },
   ];

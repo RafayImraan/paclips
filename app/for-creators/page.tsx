@@ -42,6 +42,7 @@ export default function ForCreatorsPage() {
             </p>
             <div className="ed-hero-ctas" style={{ marginTop: 24 }}>
               <Link href="/campaigns" className="ed-btn ed-btn-ink" data-magnetic>Browse briefs <ArrowRight aria-hidden="true" /></Link>
+              <Link href="/studio" className="ed-btn ed-btn-outline" data-magnetic>Explore PACLIPS Studio</Link>
               <Link href="/login?next=%2Fdashboard" className="ed-btn ed-btn-outline" data-magnetic>Creator sign in</Link>
             </div>
           </div>

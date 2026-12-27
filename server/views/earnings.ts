@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { calculateModelEarnings, feeSplit } from "@/server/campaigns/economics";
 import { earningTimeline } from "@/server/views/campaign-earnings";
 import { syncCreatorWallet } from "@/server/wallet/wallet";
+import { financialCalculationSubmissionFilter } from "@/server/submissions/eligibility-policy";
 
 function platformRates(value: unknown): Record<string, number> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -27,7 +28,7 @@ export async function recalculateCampaignEarnings(campaignId: string) {
     const poolCents = campaignPoolCents(campaign);
     const threshold = campaign.entryViewsThreshold || 20_000;
     const submissions = await tx.submission.findMany({
-      where: { campaignId, status: "APPROVED" },
+      where: financialCalculationSubmissionFilter(campaignId),
       orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
       select: {
         id: true, userId: true, platform: true, submittedAt: true, approvedAt: true,

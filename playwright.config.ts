@@ -15,6 +15,9 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       DATABASE_URL: "postgresql://127.0.0.1:5432/paclips",
+      AUTH_SECRET: "playwright-only-local-secret-not-for-production",
+      AUTH_TRUST_HOST: "true",
+      NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3100",
       DB_ENVIRONMENT: "qa",
       NEXT_TELEMETRY_DISABLED: "1",
     },

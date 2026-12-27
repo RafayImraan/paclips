@@ -2,6 +2,8 @@ import { campaignPoolCents } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { calculateModelEarnings, feeSplit } from "@/server/campaigns/economics";
 import { earningTimeline } from "@/server/views/campaign-earnings";
+import { evaluateCampaignSubmissionEligibility } from "@/server/submissions/eligibility";
+import { financialCalculationSubmissionFilter } from "@/server/submissions/eligibility-policy";
 
 function platformRates(value: unknown): Record<string, number> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -10,6 +12,18 @@ function platformRates(value: unknown): Record<string, number> | null {
 }
 
 export async function finalizeCampaign(campaignId: string, actorId?: string): Promise<{ finalized: boolean; reason?: "NOT_FOUND" | "NOT_DUE" | "UNFUNDED" | "FINAL_CHECKS_REQUIRED" | "ALREADY_FINALIZED"; campaignId: string; distributedCents?: number }> {
+  const preflight = await prisma.campaign.findUnique({
+    where: { id: campaignId },
+    select: { id: true, status: true, endsAt: true, finalizedAt: true, finalChecksApprovedAt: true, fundedCents: true, targetPrizePoolCents: true, budgetCents: true, finalPoolCents: true, budgetPausedByOverdue: true },
+  });
+  const now = new Date();
+  if (preflight && !preflight.finalizedAt && preflight.finalChecksApprovedAt && !preflight.budgetPausedByOverdue && (preflight.status === "COMPLETED" || Boolean(preflight.endsAt && preflight.endsAt <= now)) && preflight.fundedCents >= campaignPoolCents(preflight)) {
+    let batch: { scanned: number; approved: number };
+    do {
+      batch = await evaluateCampaignSubmissionEligibility(campaignId, now);
+    } while (batch.scanned >= 500 && batch.approved > 0);
+  }
+
   return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Campaign" WHERE "id" = ${campaignId} FOR UPDATE`;
     if (!locked.length) return { finalized: false, reason: "NOT_FOUND", campaignId };
@@ -34,7 +48,7 @@ export async function finalizeCampaign(campaignId: string, actorId?: string): Pr
     if (!campaign.finalChecksApprovedAt) return { finalized: false, reason: "FINAL_CHECKS_REQUIRED", campaignId };
     const threshold = campaign.entryViewsThreshold || 20_000;
     const submissions = await tx.submission.findMany({
-      where: { campaignId, status: "APPROVED" },
+      where: financialCalculationSubmissionFilter(campaignId),
       orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
       select: {
         id: true, userId: true, platform: true, submittedAt: true, approvedAt: true,

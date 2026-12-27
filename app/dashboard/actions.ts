@@ -10,10 +10,10 @@ import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-ec
 import { botRiskScore, postHandleFromUrl, submissionPrecheck } from "@/lib/submission-review";
 import { prisma } from "@/lib/prisma";
 import { enqueueAgentEvent } from "@/server/agent/webhooks";
-import { applySubmissionDecision } from "@/server/submissions/decision";
 import { env } from "@/lib/env";
 import { viewProvider } from "@/server/views/provider";
 import { applyReviewSla } from "@/server/submissions/review-sla";
+import { canAcceptCampaignResubmission } from "@/server/submissions/resubmission-policy";
 import { constantTimeEqual } from "@/server/security/guards";
 
 const idSchema = z.string().trim().min(1).max(40);
@@ -137,7 +137,7 @@ function platformForPost(rawUrl: string): { platform: "TIKTOK" | "INSTAGRAM" | "
   } catch { return null; }
 }
 
-const campaignSelect = { title: true, brandId: true, brand: { select: { slug: true } }, reviewMode: true, requireVerifiedSocial: true, trackFromSubmission: true, submissionWindowMinutes: true, requirePostingOtp: true, allowResubmission: true, platforms: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, fundedCents: true, fundingConfirmedAt: true, termsReviewedAt: true, draftApprovalRequired: true, autoFlagThreshold: true, reviewDeadlineHours: true, budgetPausedByOverdue: true } as const;
+const campaignSelect = { title: true, status: true, endsAt: true, finalizedAt: true, brandId: true, brand: { select: { slug: true } }, reviewMode: true, requireVerifiedSocial: true, trackFromSubmission: true, submissionWindowMinutes: true, requirePostingOtp: true, allowResubmission: true, platforms: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, fundedCents: true, fundingConfirmedAt: true, termsReviewedAt: true, draftApprovalRequired: true, autoFlagThreshold: true, reviewDeadlineHours: true, budgetPausedByOverdue: true } as const;
 
 type Baseline = { baselineViews: number; flags: string[]; baselineSnapshot?: { views: number; source: string }; error?: string };
 
@@ -281,7 +281,7 @@ export async function submitClip(_previous: CreatorActionState, formData: FormDa
     });
     const risky = risk.score >= member.campaign.autoFlagThreshold;
     const finalFlags = risky ? [...flags, `BOT_RISK_${risk.score}: ${risk.reasons.slice(0, 3).join("; ") || "automated risk signal"}`] : flags;
-    return { post, baseline, flags: finalFlags, precheck, risk, risky, autoApprove: env.AUTO_APPROVE_SUBMISSIONS === "true" && precheck.passed && !risky };
+    return { post, baseline, flags: finalFlags, precheck, risk, risky };
   }));
   const failed = prepared.find((row): row is { error: string } => "error" in row && Boolean(row.error));
   if (failed) return { ok: false, message: failed.error };
@@ -305,6 +305,7 @@ export async function submitClip(_previous: CreatorActionState, formData: FormDa
             socialAccountId: socialAccount?.id,
             flags: item.flags,
             otpReference: otp.otpId,
+            contentReviewStatus: "PENDING_REVIEW",
             draftId: draft?.id,
             botScore: item.risk.score,
             botScoredAt: now,
@@ -315,16 +316,15 @@ export async function submitClip(_previous: CreatorActionState, formData: FormDa
           select: { id: true, campaignId: true, platform: true },
         });
         rows.push(submission);
-        await tx.auditLog.create({ data: { actorId: user.id, action: "CREATOR_SUBMISSION_CREATED", entityType: "SUBMISSION", entityId: submission.id, details: { autoApprove: item.autoApprove, confidence: item.precheck.confidence, botScore: item.risk.score } } });
+        await tx.auditLog.create({ data: { actorId: user.id, action: "CREATOR_SUBMISSION_CREATED", entityType: "SUBMISSION", entityId: submission.id, details: { humanContentReviewRequired: true, automatedPrecheckPassed: item.precheck.passed, confidence: item.precheck.confidence, botScore: item.risk.score } } });
       }
       if (draft) await tx.draftSubmission.updateMany({ where: { id: draft.id, status: "APPROVED" }, data: { status: "POSTED" } });
-      const manual = rows.filter((_, index) => !ready[index].autoApprove);
-      if (manual.length) {
+      if (rows.length) {
         await notifyCampaignReviewers(
           tx,
           member.campaign,
-          "Clips submitted for review",
-          `${manual.length} new clip${manual.length > 1 ? "s" : ""} for “${member.campaign.title}” are waiting in the review queue.`,
+          "Clips submitted for human content review",
+          `${rows.length} new clip${rows.length > 1 ? "s" : ""} for “${member.campaign.title}” are waiting for a human content-review decision. Financial eligibility is separate.`,
         );
       }
       return rows;
@@ -333,26 +333,11 @@ export async function submitClip(_previous: CreatorActionState, formData: FormDa
     if (error instanceof Error && error.message === "OTP_INVALID") return { ok: false, message: "Your posting OTP expired. Request a new one in your workspace." };
     return { ok: false, message: "We couldn’t record these posts. Refresh your workspace to check whether they were already submitted." };
   }
-  const approved: string[] = [];
   for (let index = 0; index < created.length; index += 1) {
     const submission = created[index];
     const item = ready[index];
-    await enqueueAgentEvent("submission.created", { submissionId: submission.id, campaignId: submission.campaignId, platform: submission.platform, automated: item.autoApprove, botScore: item.risk.score });
+    await enqueueAgentEvent("submission.created", { submissionId: submission.id, campaignId: submission.campaignId, platform: submission.platform, automated: false, automatedPrecheckPassed: item.precheck.passed, botScore: item.risk.score });
     if (item.risky) await enqueueAgentEvent("submission.flagged", { submissionId: submission.id, flag: item.flags.at(-1), automated: true, botScore: item.risk.score });
-    if (item.autoApprove) {
-      await applySubmissionDecision({
-        submissionId: submission.id,
-        campaignId: submission.campaignId,
-        decision: "APPROVED",
-        actorId: null,
-        actorKind: "AUTO",
-        auditAction: "AUTO_SUBMISSION_APPROVED",
-        title: "Clip approved",
-        body: `Your post for “${member.campaign.title}” was approved by automated review and is eligible for view tracking and earnings.`,
-        details: { confidence: item.precheck.confidence, checks: item.precheck.checks.map((check) => ({ label: check.label, ok: check.ok })), botScore: item.risk.score },
-      });
-      approved.push(submission.id);
-    }
   }
   revalidatePath("/dashboard");
   revalidatePath("/admin");
@@ -360,7 +345,7 @@ export async function submitClip(_previous: CreatorActionState, formData: FormDa
   revalidatePath("/brand");
   revalidatePath("/campaigns");
   const flaggedCount = ready.filter((item) => item.risky).length;
-  return { ok: true, message: `${created.length} clip${created.length > 1 ? "s" : ""} submitted. ${approved.length} approved automatically${flaggedCount ? ` · ${flaggedCount} flagged for bot-risk review` : ""}${created.length > approved.length ? " · remaining clips are in review" : ""}.` };
+  return { ok: true, message: `${created.length} clip${created.length > 1 ? "s" : ""} submitted for human content review. A content pass does not approve earnings or payout.${flaggedCount ? ` · ${flaggedCount} flagged for risk review` : ""}` };
 }
 
 export async function resubmitClip(_previous: CreatorActionState, formData: FormData): Promise<CreatorActionState> {
@@ -369,16 +354,17 @@ export async function resubmitClip(_previous: CreatorActionState, formData: Form
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the resubmission details and post URL." };
   const post = platformForPost(parsed.data.url);
   if (!post) return { ok: false, message: "Use a valid TikTok video, Instagram post/reel, or YouTube video/Short URL." };
-  const parent = await prisma.submission.findFirst({ where: { id: parsed.data.submissionId, userId: user.id }, select: { id: true, campaignId: true, url: true, version: true, status: true, appealStatus: true, resubmissions: { select: { id: true }, take: 1 }, campaign: { select: campaignSelect } } });
-  if (!parent || !(parent.status === "REJECTED" || parent.appealStatus === "UPHELD")) return { ok: false, message: "Only a rejected clip can be resubmitted." };
+  const parent = await prisma.submission.findFirst({ where: { id: parsed.data.submissionId, userId: user.id }, select: { id: true, campaignId: true, url: true, version: true, status: true, contentReviewStatus: true, appealStatus: true, resubmissions: { select: { id: true }, take: 1 }, campaign: { select: campaignSelect } } });
+  const canResubmit = parent && (parent.contentReviewStatus === "REJECTED" || parent.contentReviewStatus === "CHANGES_REQUESTED" || parent.contentReviewStatus === "NEEDS_PUBLIC_ACCESS" || parent.appealStatus === "UPHELD" || parent.contentReviewStatus === "LEGACY" && parent.status === "REJECTED");
+  if (!parent || !canResubmit) return { ok: false, message: "Only a content-rejected, changes-requested, or access-blocked clip can be resubmitted." };
+  const now = new Date();
+  if (!canAcceptCampaignResubmission({ allowResubmission: parent.campaign.allowResubmission, campaignStatus: parent.campaign.status, endsAt: parent.campaign.endsAt, finalizedAt: parent.campaign.finalizedAt, now })) return { ok: false, message: "Resubmission is closed by the campaign deadline or campaign state." };
   await applyReviewSla(parent.campaignId);
   if (parent.campaign.brand.slug === "paclips-house") return { ok: false, message: "PACLIPS House launch briefs are paused while waiting for a client-funded campaign." };
-  if (!parent.campaign.allowResubmission) return { ok: false, message: "This campaign does not allow resubmissions." };
   if (!isCampaignReadyForCreators(parent.campaign)) return { ok: false, message: "This campaign is not accepting resubmissions until PACLIPS review and full funding are confirmed." };
   if (parent.campaign.budgetPausedByOverdue) return { ok: false, message: "This campaign is paused until its review queue catches up." };
   if (parent.resubmissions.length) return { ok: false, message: "This clip already has a resubmission." };
   if (post.canonicalUrl === parent.url) return { ok: false, message: "Use a new post URL for the resubmission." };
-  const now = new Date();
   const member = await prisma.campaignMember.findFirst({ where: { campaignId: parent.campaignId, userId: user.id, status: { in: ["JOINED", "ACTIVE"] }, campaign: { status: "ACTIVE", platforms: { has: post.platform }, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }] } }, select: { campaignId: true } });
   if (!member) return { ok: false, message: "Join this campaign first and use one of its supported platforms." };
   if (campaignPoolCents(parent.campaign) > 0 && parent.campaign.spentCents >= campaignPoolCents(parent.campaign)) return { ok: false, message: "This campaign's prize pool has been fully used and is not accepting new clips." };
@@ -425,7 +411,6 @@ export async function resubmitClip(_previous: CreatorActionState, formData: Form
   });
   const risky = risk.score >= parent.campaign.autoFlagThreshold;
   const flags = risky ? [...baseline.flags, `BOT_RISK_${risk.score}: ${risk.reasons.slice(0, 3).join("; ") || "automated risk signal"}`] : baseline.flags;
-  const autoApprove = env.AUTO_APPROVE_SUBMISSIONS === "true" && precheck.passed && !risky;
   const reviewDueAt = new Date(now.getTime() + Math.max(1, parent.campaign.reviewDeadlineHours) * 3_600_000);
   let submissionId = "";
   try {
@@ -434,50 +419,36 @@ export async function resubmitClip(_previous: CreatorActionState, formData: Form
         const verified = await tx.postingInstructionOtp.updateMany({ where: { id: otp.otpId, verifiedAt: null, expiresAt: { gt: now } }, data: { verifiedAt: now } });
         if (!verified.count) throw new Error("OTP_INVALID");
       }
-      const submission = await tx.submission.create({ data: { campaignId: parent.campaignId, userId: user.id, platform: post.platform, url: post.canonicalUrl, parentSubmissionId: parent.id, version: parent.version + 1, baselineViews: baseline.baselineViews, socialAccountId: socialAccount?.id, flags, otpReference: otp.otpId, botScore: risk.score, botScoredAt: now, payoutFrozen: risky, reviewDueAt, ...(baseline.baselineSnapshot ? { snapshots: { create: baseline.baselineSnapshot } } : {}) } });
+      const submission = await tx.submission.create({ data: { campaignId: parent.campaignId, userId: user.id, platform: post.platform, url: post.canonicalUrl, parentSubmissionId: parent.id, version: parent.version + 1, baselineViews: baseline.baselineViews, socialAccountId: socialAccount?.id, flags, otpReference: otp.otpId, contentReviewStatus: "PENDING_REVIEW", botScore: risk.score, botScoredAt: now, payoutFrozen: risky, reviewDueAt, ...(baseline.baselineSnapshot ? { snapshots: { create: baseline.baselineSnapshot } } : {}) } });
       await tx.submissionFeedback.create({ data: { submissionId: submission.id, actorId: user.id, kind: "RESUBMISSION_NOTE", note: parsed.data.note } });
-      await tx.auditLog.create({ data: { actorId: user.id, action: "CREATOR_SUBMISSION_RESUBMITTED", entityType: "SUBMISSION", entityId: submission.id, details: { parentSubmissionId: parent.id, version: submission.version, autoApprove, confidence: precheck.confidence } } });
-      if (!autoApprove) {
-        await notifyCampaignReviewers(
-          tx,
-          parent.campaign,
-          "Creator resubmitted a clip",
-          `A creator resubmitted a clip for “${parent.campaign.title}” with a note for review.`,
-        );
-      }
+      await tx.auditLog.create({ data: { actorId: user.id, action: "CREATOR_SUBMISSION_RESUBMITTED", entityType: "SUBMISSION", entityId: submission.id, details: { parentSubmissionId: parent.id, version: submission.version, humanContentReviewRequired: true, automatedPrecheckPassed: precheck.passed, confidence: precheck.confidence } } });
+      await notifyCampaignReviewers(
+        tx,
+        parent.campaign,
+        "Creator resubmitted a clip for human content review",
+        `A creator resubmitted a clip for “${parent.campaign.title}” with a note for human content review. Financial eligibility remains separate.`,
+      );
       return submission.id;
     });
-    await enqueueAgentEvent("submission.created", { submissionId, campaignId: parent.campaignId, platform: post.platform, parentSubmissionId: parent.id, automated: autoApprove, botScore: risk.score });
+    await enqueueAgentEvent("submission.created", { submissionId, campaignId: parent.campaignId, platform: post.platform, parentSubmissionId: parent.id, automated: false, automatedPrecheckPassed: precheck.passed, botScore: risk.score });
     if (risky) await enqueueAgentEvent("submission.flagged", { submissionId, flag: flags.at(-1), automated: true, botScore: risk.score });
-    if (autoApprove) {
-      await applySubmissionDecision({
-        submissionId,
-        campaignId: parent.campaignId,
-        decision: "APPROVED",
-        actorId: null,
-        actorKind: "AUTO",
-        auditAction: "AUTO_SUBMISSION_APPROVED",
-        title: "Clip approved",
-        body: `Your resubmitted post for “${parent.campaign.title}” was approved by automated review and is eligible for view tracking and earnings.`,
-        details: { confidence: precheck.confidence, checks: precheck.checks.map((check) => ({ label: check.label, ok: check.ok })), parentSubmissionId: parent.id },
-      });
-    }
   } catch (error) {
     if (error instanceof Error && error.message === "OTP_INVALID") return { ok: false, message: "Your posting OTP expired. Request a new one in your workspace." };
     return { ok: false, message: "We couldn’t record this resubmission. Refresh your workspace and try again." };
   }
   revalidatePath("/dashboard");
   revalidatePath("/admin/submissions");
-  redirect(`/dashboard?notice=${encodeURIComponent(autoApprove ? "Resubmission approved automatically. View tracking is now active." : "Resubmission sent for review. Your previous review history is preserved.")}`);
+  redirect(`/dashboard?notice=${encodeURIComponent("Resubmission sent for human content review. Your previous review history is preserved; financial eligibility is separate.")}`);
 }
 
 export async function appealSubmission(_previous: CreatorActionState, formData: FormData): Promise<CreatorActionState> {
   const user = await requireRole("CREATOR");
   const parsed = z.object({ submissionId: idSchema, reason: z.string().trim().min(10).max(1000) }).safeParse({ submissionId: formData.get("submissionId"), reason: formData.get("reason") });
   if (!parsed.success) return { ok: false, message: "Explain why you believe the review should be reconsidered (10–1,000 characters)." };
-  const item = await prisma.submission.findFirst({ where: { id: parsed.data.submissionId, userId: user.id, status: "REJECTED", appealStatus: null }, select: { id: true, campaignId: true } });
+  const appealable = { userId: user.id, appealStatus: null, OR: [{ contentReviewStatus: "REJECTED" as const }, { contentReviewStatus: "LEGACY" as const, status: "REJECTED" as const }] };
+  const item = await prisma.submission.findFirst({ where: { id: parsed.data.submissionId, ...appealable }, select: { id: true, campaignId: true } });
   if (!item) return { ok: false, message: "This submission cannot be appealed again." };
-  const changed = await prisma.submission.updateMany({ where: { id: item.id, userId: user.id, status: "REJECTED", appealStatus: null }, data: { appealStatus: "PENDING", appealReason: parsed.data.reason, appealedAt: new Date() } });
+  const changed = await prisma.submission.updateMany({ where: { id: item.id, ...appealable }, data: { appealStatus: "PENDING", appealReason: parsed.data.reason, appealedAt: new Date() } });
   if (!changed.count) return { ok: false, message: "This submission cannot be appealed again." };
   const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
   await prisma.$transaction([

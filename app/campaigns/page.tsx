@@ -4,9 +4,9 @@ import { ArrowRight } from "lucide-react";
 import type { CampaignCardData } from "@/components/campaigns/CampaignCard";
 import { CampaignBoardHub } from "@/components/campaigns/CampaignBoardHub";
 import { campaignHref, CampaignFilters, type CampaignFilterValues } from "@/components/campaigns/CampaignFilters";
-import { localCampaignReferencePreview } from "@/content/local-campaign-reference-preview";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
-import { externalOpportunities } from "@/content/partner-opportunities";
+import { PartnerCampaignBoard, type PartnerCampaignListing } from "@/components/campaigns/PartnerCampaignBoard";
+import { isPartnerCampaignPublishable } from "@/server/partner-campaigns/policy";
 import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return {
     title: "Active Clipping & UGC Campaigns in Pakistan",
     description:
-      "Browse funded short-form clipping and UGC campaign briefs on PACLIPS. Each brief shows its creator fee, prize pool, eligibility rules, and review terms.",
+      "Browse funded PACLIPS campaigns and approved partner briefs reviewed for Pakistan-based creator eligibility, rewards, and submission terms.",
     alternates: { canonical: "/campaigns" },
     ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
   };
@@ -62,6 +62,56 @@ type SearchParams = Record<string, string | string[] | undefined>;
 function first(v: string | string[] | undefined) { return Array.isArray(v) ? v[0] ?? "" : v ?? ""; }
 function pkrsToCents(v: string) { return v ? Math.round(Number(v) * 100) : undefined; }
 
+function partnerPlatformLabels(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  const labels = raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const platform = (item as { platform?: unknown }).platform;
+    if (typeof platform !== "string") return [];
+    const key = platform.toLowerCase();
+    const label: Record<string, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", x: "X", facebook: "Facebook" };
+    return label[key] ? [label[key]] : [];
+  });
+  return [...new Set(labels)];
+}
+
+async function getApprovedPartnerCampaigns(): Promise<PartnerCampaignListing[]> {
+  try {
+    const rows = await prisma.partnerCampaign.findMany({
+      where: {
+        provider: "content_rewards",
+        publishedAt: { not: null },
+        sourceStatus: "active",
+        sourceVisibility: "public",
+        sourceAccess: "open",
+        sourceBudgetState: "funded",
+        sourceRemainingMinor: { gt: 0 },
+        creatorEligibility: "PK_ALLOWED",
+        reviewStatus: "APPROVED",
+        submissionMode: { in: ["PUBLIC_URL", "CONTENT_REWARDS_DIRECT"] },
+      },
+      orderBy: { publishedAt: "desc" },
+      take: 60,
+    });
+    return rows.filter(isPartnerCampaignPublishable).flatMap((campaign) => {
+      if (campaign.submissionMode !== "PUBLIC_URL" && campaign.submissionMode !== "CONTENT_REWARDS_DIRECT") return [];
+      if (!campaign.displayBrand || !campaign.localTitle || !campaign.localBrief || !campaign.creatorOfferLabel || !campaign.creatorOfferText) return [];
+      return [{
+        id: campaign.id,
+        displayBrand: campaign.displayBrand,
+        localTitle: campaign.localTitle,
+        localBrief: campaign.localBrief,
+        creatorOfferLabel: campaign.creatorOfferLabel,
+        creatorOfferText: campaign.creatorOfferText,
+        submissionMode: campaign.submissionMode,
+        platforms: partnerPlatformLabels(campaign.sourcePlatforms),
+      }];
+    });
+  } catch {
+    return [];
+  }
+}
+
 function filterStaticList<T extends CampaignCardData & { languages?: string[]; regions?: string[] }>(
   list: readonly T[],
   parsed: z.infer<typeof filterSchema>,
@@ -88,14 +138,13 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const parsed = filterSchema.parse(
     Object.fromEntries(Object.keys(filterSchema.shape).map((key) => [key, first(params[key])])),
   );
-  const isLocalReferencePreview = process.env.NODE_ENV === "development" && first(params.preview) === "content-rewards";
-
   const filters: CampaignFilterValues = {
     q: parsed.q, type: parsed.type, category: parsed.category, platform: parsed.platform,
     payMin: parsed.payMin, payMax: parsed.payMax, budgetMin: parsed.budgetMin,
     language: parsed.language, region: parsed.region, status: parsed.status,
     sort: parsed.sort, paymentModel: parsed.paymentModel, accessType: parsed.accessType,
   };
+  const partnerCampaigns = await getApprovedPartnerCampaigns();
 
   let campaigns: CampaignCardData[] = [];
   let total = 0;
@@ -104,64 +153,57 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   let regions: string[] = [];
   let databaseUnavailable = false;
 
-  if (isLocalReferencePreview) {
-    const rows = filterStaticList(localCampaignReferencePreview, parsed);
-    total = rows.length;
-    categories = [...new Set(localCampaignReferencePreview.map((c) => c.category))].sort();
-    campaigns = rows.slice((parsed.page - 1) * PAGE_SIZE, parsed.page * PAGE_SIZE);
-  } else {
-    try {
-      const now = new Date();
-      const where = {
-        ...publicCampaignScope,
-        ...(parsed.type !== "ALL" ? { type: parsed.type } : {}),
-        ...(parsed.paymentModel ? { paymentModel: parsed.paymentModel } : {}),
-        ...(parsed.accessType ? { accessType: parsed.accessType } : {}),
-        ...(parsed.q ? { OR: [{ title: { contains: parsed.q, mode: "insensitive" as const } }, { category: { contains: parsed.q, mode: "insensitive" as const } }, { brand: { name: { contains: parsed.q, mode: "insensitive" as const } } }] } : {}),
-        ...(parsed.category ? { category: parsed.category } : {}),
-        ...(parsed.platform ? { platforms: { has: parsed.platform as Platform } } : {}),
-        ...(parsed.budgetMin ? { AND: [{ OR: [{ targetPrizePoolCents: { gte: pkrsToCents(parsed.budgetMin) } }, { targetPrizePoolCents: 0, budgetCents: { gte: pkrsToCents(parsed.budgetMin) } }] }] } : {}),
-        ...(parsed.language ? { languages: { has: parsed.language } } : {}),
-        ...(parsed.region ? { regions: { has: parsed.region } } : {}),
-        ...(parsed.status === "ENDING_SOON" ? { endsAt: { gte: now, lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) } } : {}),
-      };
-      const orderBy = [{ createdAt: "desc" as const }];
-      const [facetRows, matchingRows] = await Promise.all([
-        prisma.campaign.findMany({ where: publicCampaignScope, select: { category: true, languages: true, regions: true } }),
-        prisma.campaign.findMany({
-          where,
-          orderBy,
-          take: 5000,
-          include: { brand: { select: { name: true, verified: true } }, _count: { select: { members: true } } },
-        }),
-      ]);
-      categories = [...new Set(facetRows.map((r) => r.category))].sort();
-      languages = [...new Set(facetRows.flatMap((r) => r.languages))].sort();
-      regions = [...new Set(facetRows.flatMap((r) => r.regions))].sort();
-      const eligibleRows = matchingRows.filter(isCampaignReadyForCreators);
-      if (parsed.sort === "highest-pay") {
-        eligibleRows.sort((a, b) => campaignPoolCents(b) - campaignPoolCents(a) || b.createdAt.getTime() - a.createdAt.getTime());
-      } else if (parsed.sort === "ending-soon") {
-        eligibleRows.sort((a, b) => (a.endsAt?.getTime() ?? Infinity) - (b.endsAt?.getTime() ?? Infinity));
-      }
-      total = eligibleRows.length;
-      campaigns = eligibleRows.slice((parsed.page - 1) * PAGE_SIZE, parsed.page * PAGE_SIZE) as CampaignCardData[];
-    } catch {
-      if (process.env.NODE_ENV === "production") {
-        databaseUnavailable = true;
-        campaigns = [];
-        total = 0;
-        categories = [];
-        languages = [];
-        regions = [];
-      } else {
-        const rows = filterStaticList(showcaseCampaigns, parsed);
-        total = rows.length;
-        categories = [...new Set(showcaseCampaigns.map((c) => c.category))].sort();
-        languages = [...new Set(showcaseCampaigns.flatMap((c) => c.languages))].sort();
-        regions = [...new Set(showcaseCampaigns.flatMap((c) => c.regions))].sort();
-        campaigns = rows.slice((parsed.page - 1) * PAGE_SIZE, parsed.page * PAGE_SIZE);
-      }
+  try {
+    const now = new Date();
+    const where = {
+      ...publicCampaignScope,
+      ...(parsed.type !== "ALL" ? { type: parsed.type } : {}),
+      ...(parsed.paymentModel ? { paymentModel: parsed.paymentModel } : {}),
+      ...(parsed.accessType ? { accessType: parsed.accessType } : {}),
+      ...(parsed.q ? { OR: [{ title: { contains: parsed.q, mode: "insensitive" as const } }, { category: { contains: parsed.q, mode: "insensitive" as const } }, { brand: { name: { contains: parsed.q, mode: "insensitive" as const } } }] } : {}),
+      ...(parsed.category ? { category: parsed.category } : {}),
+      ...(parsed.platform ? { platforms: { has: parsed.platform as Platform } } : {}),
+      ...(parsed.budgetMin ? { AND: [{ OR: [{ targetPrizePoolCents: { gte: pkrsToCents(parsed.budgetMin) } }, { targetPrizePoolCents: 0, budgetCents: { gte: pkrsToCents(parsed.budgetMin) } }] }] } : {}),
+      ...(parsed.language ? { languages: { has: parsed.language } } : {}),
+      ...(parsed.region ? { regions: { has: parsed.region } } : {}),
+      ...(parsed.status === "ENDING_SOON" ? { endsAt: { gte: now, lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) } } : {}),
+    };
+    const orderBy = [{ createdAt: "desc" as const }];
+    const [facetRows, matchingRows] = await Promise.all([
+      prisma.campaign.findMany({ where: publicCampaignScope, select: { category: true, languages: true, regions: true } }),
+      prisma.campaign.findMany({
+        where,
+        orderBy,
+        take: 5000,
+        include: { brand: { select: { name: true, verified: true } }, _count: { select: { members: true } } },
+      }),
+    ]);
+    categories = [...new Set(facetRows.map((r) => r.category))].sort();
+    languages = [...new Set(facetRows.flatMap((r) => r.languages))].sort();
+    regions = [...new Set(facetRows.flatMap((r) => r.regions))].sort();
+    const eligibleRows = matchingRows.filter(isCampaignReadyForCreators);
+    if (parsed.sort === "highest-pay") {
+      eligibleRows.sort((a, b) => campaignPoolCents(b) - campaignPoolCents(a) || b.createdAt.getTime() - a.createdAt.getTime());
+    } else if (parsed.sort === "ending-soon") {
+      eligibleRows.sort((a, b) => (a.endsAt?.getTime() ?? Infinity) - (b.endsAt?.getTime() ?? Infinity));
+    }
+    total = eligibleRows.length;
+    campaigns = eligibleRows.slice((parsed.page - 1) * PAGE_SIZE, parsed.page * PAGE_SIZE) as CampaignCardData[];
+  } catch {
+    if (process.env.NODE_ENV === "production") {
+      databaseUnavailable = true;
+      campaigns = [];
+      total = 0;
+      categories = [];
+      languages = [];
+      regions = [];
+    } else {
+      const rows = filterStaticList(showcaseCampaigns, parsed);
+      total = rows.length;
+      categories = [...new Set(showcaseCampaigns.map((c) => c.category))].sort();
+      languages = [...new Set(showcaseCampaigns.flatMap((c) => c.languages))].sort();
+      regions = [...new Set(showcaseCampaigns.flatMap((c) => c.regions))].sort();
+      campaigns = rows.slice((parsed.page - 1) * PAGE_SIZE, parsed.page * PAGE_SIZE);
     }
   }
 
@@ -208,13 +250,13 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const paginationNode = pageCount > 1 && !databaseUnavailable ? (
     <nav className="ed-hub-pagination" aria-label="Campaign pages">
       {parsed.page > 1 && (
-        <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page - 1, isLocalReferencePreview)}>
+        <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page - 1)}>
           ← Previous
         </Link>
       )}
       <span className="mono" style={{ fontSize: 13 }}>{parsed.page} / {pageCount}</span>
       {parsed.page < pageCount && (
-        <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page + 1, isLocalReferencePreview)}>
+        <Link className="ed-btn ed-btn-outline ed-btn-sm" href={campaignHref(filters, {}, parsed.page + 1)}>
           Next →
         </Link>
       )}
@@ -224,12 +266,12 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const emptyNode = databaseUnavailable ? (
     <div style={{ padding: "56px 0" }} role="alert">
       <h2 style={{ fontSize: 28 }}>PACLIPS campaigns are temporarily unavailable.</h2>
-      <p style={{ marginTop: 8, color: "var(--ink-2)" }}>We could not load the live campaign database. External drops remain independent of PACLIPS pools.</p>
+      <p style={{ marginTop: 8, color: "var(--ink-2)" }}>We could not load the live PACLIPS campaign database. Manually reviewed partner briefs are listed separately below when available.</p>
     </div>
   ) : total === 0 && !hasActiveFilters ? (
     <div style={{ padding: "56px 0" }}>
       <h2 style={{ fontSize: 28 }}>No funded PACLIPS campaigns are published right now.</h2>
-      <p style={{ marginTop: 8, color: "var(--ink-2)" }}>We publish a PACLIPS campaign only after its prize pool is confirmed funded and its terms are reviewed. Switch to Global Drops for external partner offers.</p>
+      <p style={{ marginTop: 8, color: "var(--ink-2)" }}>PACLIPS campaigns appear after funding and terms are reviewed. Verified partner briefs for Pakistan-based creators are listed below.</p>
     </div>
   ) : (
     <div style={{ padding: "56px 0" }}>
@@ -251,15 +293,15 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             <h1>
               Active <span className="serif-italic" style={{ color: "var(--cobalt)" }}>briefs.</span>
             </h1>
-            <p>Browse funded PACLIPS campaigns and external USD drops. Creator fees and payment rules are shown on each PACLIPS brief.</p>
+            <p>Browse funded PACLIPS campaigns and partner briefs that have been reviewed for Pakistan-based creator eligibility and published creator terms.</p>
           </div>
           <div className="ed-aside-rule">
             <span className="ed-label">OPPORTUNITIES LIVE</span>
             <div className="mono" style={{ marginTop: 6, fontSize: 32, fontWeight: 700 }}>
-              {total + externalOpportunities.length}
+              {total + partnerCampaigns.length}
             </div>
             <div style={{ fontSize: 13, color: "var(--ink-muted)" }}>
-              {total} PACLIPS PKR pools · {externalOpportunities.length} global partner drops
+              {total} PACLIPS PKR pools · {partnerCampaigns.length} verified partner briefs
             </div>
           </div>
         </div>
@@ -274,13 +316,13 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             pageCount={pageCount}
             searchQuery={parsed.q}
             hasActiveFilters={hasActiveFilters}
-            filterSlot={databaseUnavailable ? null : <CampaignFilters values={filters} categories={categories} languages={languages} regions={regions} preview={isLocalReferencePreview} />}
+            filterSlot={databaseUnavailable ? null : <CampaignFilters values={filters} categories={categories} languages={languages} regions={regions} />}
             paginationSlot={paginationNode}
             emptySlot={emptyNode}
-            externalDrops={externalOpportunities}
           />
         </div>
       </section>
+      <PartnerCampaignBoard campaigns={partnerCampaigns} />
     </main>
   );
 }

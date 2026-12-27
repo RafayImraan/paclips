@@ -13,6 +13,7 @@ const sections = [
   ["Leads CRM", "/admin/leads"],
   ["Users", "/admin/users"],
   ["Campaigns", "/admin/campaigns"],
+  ["Partner campaigns", "/admin/partner-campaigns"],
   ["Analytics", "/admin/analytics"],
   ["Agent API", "/admin/agents"],
   ["Audit log", "/admin/audit"],

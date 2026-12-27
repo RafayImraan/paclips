@@ -7,10 +7,12 @@ import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-ec
 import { prisma } from "@/lib/prisma";
 import { formatPkr } from "@/lib/money";
 import { finalizeCampaign } from "@/server/campaigns/finalize";
+import { campaignDeadlineExtension } from "@/server/campaigns/deadline-policy";
 import { recalculateCampaignEarnings } from "@/server/views/earnings";
 import { flagViewSpike } from "@/server/views/fraud";
 import { enqueueAgentEvent } from "@/server/agent/webhooks";
-import { applySubmissionDecision } from "@/server/submissions/decision";
+import { applyContentReviewAppeal, applyContentReviewDecision } from "@/server/submissions/decision";
+import { evaluateSubmissionEligibility } from "@/server/submissions/eligibility";
 import { sendMail } from "@/server/leads/mailer";
 import { rejectionReasonMatchesBrief } from "@/lib/campaign-rules";
 import { debitPayoutWallet, releasePayoutWallet } from "@/server/wallet/wallet";
@@ -112,6 +114,61 @@ export async function changeCampaignAdminState(formData: FormData) {
   revalidatePath("/admin/campaigns"); revalidatePath("/admin"); revalidatePath("/campaigns"); revalidatePath("/brand"); revalidatePath("/dashboard");
 }
 
+export async function extendCampaignDeadline(formData: FormData) {
+  const admin = await requireRole("ADMIN");
+  const parsed = z.object({
+    campaignId: idSchema,
+    newEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    reason: z.string().trim().min(10).max(500),
+  }).safeParse({ campaignId: formData.get("campaignId"), newEndDate: formData.get("newEndDate"), reason: formData.get("reason") });
+  if (!parsed.success) return;
+  const newEndsAt = new Date(`${parsed.data.newEndDate}T23:59:59.999Z`);
+  const now = new Date();
+  if (!Number.isFinite(newEndsAt.getTime()) || newEndsAt <= now) return;
+  const campaign = await prisma.campaign.findUnique({
+    where: { id: parsed.data.campaignId },
+    select: { id: true, title: true, status: true, endsAt: true, finalizedAt: true, finalChecksApprovedAt: true, spentCents: true, budgetCents: true, targetPrizePoolCents: true, fundedCents: true, fundingConfirmedAt: true, termsReviewedAt: true, brandId: true, budgetPausedByOverdue: true },
+  });
+  if (!campaign) return;
+  const poolCents = campaignPoolCents(campaign);
+  const extension = campaignDeadlineExtension({
+    status: campaign.status as "ACTIVE" | "PAUSED" | "COMPLETED",
+    endsAt: campaign.endsAt,
+    finalChecksApprovedAt: campaign.finalChecksApprovedAt,
+    finalizedAt: campaign.finalizedAt,
+    newEndsAt,
+    now,
+    fullyFunded: isCampaignReadyForCreators(campaign),
+    budgetPausedByOverdue: campaign.budgetPausedByOverdue,
+    remainingBudget: poolCents <= 0 || campaign.spentCents < poolCents,
+  });
+  if (!extension) return;
+  const nextStatus = extension.status;
+  const changed = await prisma.$transaction(async (tx) => {
+    const updated = await tx.campaign.updateMany({
+      where: { id: campaign.id, status: campaign.status, endsAt: campaign.endsAt, finalizedAt: null, finalChecksApprovedAt: null },
+      data: { endsAt: newEndsAt, status: nextStatus },
+    });
+    if (!updated.count) return false;
+    await tx.auditLog.create({
+      data: { actorId: admin.id, action: "ADMIN_CAMPAIGN_DEADLINE_EXTENDED", entityType: "CAMPAIGN", entityId: campaign.id, details: { oldEndsAt: campaign.endsAt?.toISOString() ?? null, newEndsAt: newEndsAt.toISOString(), reason: parsed.data.reason, reopened: extension.reopened } },
+    });
+    const [brand, members] = await Promise.all([
+      tx.brand.findUnique({ where: { id: campaign.brandId }, select: { ownerId: true } }),
+      tx.campaignMember.findMany({ where: { campaignId: campaign.id, status: { in: ["JOINED", "ACTIVE"] } }, select: { userId: true } }),
+    ]);
+    const recipients = [...new Set([brand?.ownerId, ...members.map((member) => member.userId)].filter((id): id is string => Boolean(id)))];
+    if (recipients.length) await tx.notification.createMany({ data: recipients.map((userId) => ({ userId, type: "CAMPAIGN" as const, title: `Campaign deadline extended: ${campaign.title}`, body: `An administrator extended the submission deadline to ${newEndsAt.toISOString()}. Reason: ${parsed.data.reason}` })) });
+    return true;
+  });
+  if (!changed) return;
+  revalidatePath("/admin/campaigns");
+  revalidatePath("/admin");
+  revalidatePath("/campaigns");
+  revalidatePath("/brand");
+  revalidatePath("/dashboard");
+}
+
 export async function processFundingRequest(formData: FormData) {
   const admin = await requireRole("ADMIN");
   const parsed = z.object({ requestId: idSchema, decision: z.enum(["RECEIVED", "REJECTED"]), reference: z.string().trim().max(120).optional().default(""), note: shortNote }).safeParse({ requestId: formData.get("requestId"), decision: formData.get("decision"), reference: formData.get("reference") ?? "", note: formData.get("note") ?? "" });
@@ -161,9 +218,9 @@ export async function processFundingRequest(formData: FormData) {
 
 export async function reviewSubmission(formData: FormData) {
   const admin = await requireRole("ADMIN");
-  const parsed = z.object({ submissionId: idSchema, decision: z.enum(["APPROVE", "REJECT", "FLAG"]), reason: z.string().trim().max(500).optional().default("") }).safeParse({ submissionId: formData.get("submissionId"), decision: formData.get("decision"), reason: formData.get("reason") ?? "" });
-  if (!parsed.success || parsed.data.decision === "REJECT" && parsed.data.reason.length < 3 || parsed.data.decision === "FLAG" && parsed.data.reason.length < 3) return;
-  const item = await prisma.submission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, userId: true, status: true, flags: true, campaignId: true, campaign: { select: { title: true, brief: true, rules: true, reviewMode: true } } } });
+  const parsed = z.object({ submissionId: idSchema, decision: z.enum(["APPROVE", "REJECT", "CHANGES_REQUESTED", "NEEDS_PUBLIC_ACCESS", "MANUAL_REVIEW_REQUIRED", "FLAG"]), reason: z.string().trim().max(500).optional().default("") }).safeParse({ submissionId: formData.get("submissionId"), decision: formData.get("decision"), reason: formData.get("reason") ?? "" });
+  if (!parsed.success || parsed.data.decision !== "APPROVE" && parsed.data.reason.length < 3) return;
+  const item = await prisma.submission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, userId: true, contentReviewStatus: true, flags: true, campaignId: true, campaign: { select: { title: true, brief: true, rules: true, reviewMode: true } } } });
   if (!item) return;
   if (parsed.data.decision !== "FLAG" && item.campaign.reviewMode !== "ADMIN") return;
   if (parsed.data.decision === "REJECT" && !rejectionReasonMatchesBrief(item.campaign.brief, item.campaign.rules, parsed.data.reason)) return;
@@ -175,21 +232,28 @@ export async function reviewSubmission(formData: FormData) {
     ]);
     await enqueueAgentEvent("submission.flagged", { submissionId: item.id, flag, automated: false });
   } else {
-    if (item.status !== "PENDING") return;
-    const approved = parsed.data.decision === "APPROVE";
-    const title = approved ? "Clip approved" : "Clip needs an update";
-    const body = approved ? `Your post for “${item.campaign.title}” was approved and is eligible for view tracking and earnings.` : `Your post for “${item.campaign.title}” was not approved. ${parsed.data.reason}`;
-    await applySubmissionDecision({
+    const decision = parsed.data.decision === "APPROVE" ? "PASSED" : parsed.data.decision === "REJECT" ? "REJECTED" : parsed.data.decision;
+    const title = decision === "PASSED" ? "Content review passed" : decision === "NEEDS_PUBLIC_ACCESS" ? "Public access needed" : decision === "MANUAL_REVIEW_REQUIRED" ? "Manual content recheck required" : decision === "CHANGES_REQUESTED" ? "Content changes requested" : "Content review rejected";
+    const body = decision === "PASSED"
+      ? `A human reviewer accepted the content of your post for “${item.campaign.title}”. This is only a content-review decision; eligibility, earnings, and payout are handled separately.`
+      : decision === "NEEDS_PUBLIC_ACCESS"
+        ? `A reviewer could not access your post for “${item.campaign.title}”. Make the same post public, then tell PACLIPS within 48 hours. Public access alone does not approve the content.`
+        : decision === "MANUAL_REVIEW_REQUIRED"
+          ? `A reviewer requested a manual recheck for “${item.campaign.title}”. No financial state was changed.`
+          : decision === "CHANGES_REQUESTED"
+            ? `A reviewer requested changes to your post for “${item.campaign.title}”. ${parsed.data.reason}`
+            : `A reviewer rejected the content for “${item.campaign.title}”. ${parsed.data.reason}`;
+    await applyContentReviewDecision({
       submissionId: item.id,
       campaignId: item.campaignId,
-      decision: approved ? "APPROVED" : "REJECTED",
-      reason: approved ? undefined : parsed.data.reason,
+      decision,
+      reason: parsed.data.reason || undefined,
       actorId: admin.id,
       actorKind: "ADMIN",
-      auditAction: approved ? "ADMIN_SUBMISSION_APPROVED" : "ADMIN_SUBMISSION_REJECTED",
+      auditAction: `ADMIN_CONTENT_REVIEW_${decision}`,
       title,
       body,
-      details: approved ? undefined : { reason: parsed.data.reason },
+      details: parsed.data.reason ? { reason: parsed.data.reason } : undefined,
     });
   }
   revalidatePath("/admin"); revalidatePath("/admin/submissions"); revalidatePath("/dashboard"); revalidatePath("/brand");
@@ -270,18 +334,8 @@ export async function reviewSubmissionAppeal(formData: FormData) {
   const admin = await requireRole("ADMIN");
   const parsed = z.object({ submissionId: idSchema, decision: z.enum(["UPHELD", "OVERTURNED"]), note: z.string().trim().min(3).max(500) }).safeParse({ submissionId: formData.get("submissionId"), decision: formData.get("decision"), note: formData.get("note") });
   if (!parsed.success) return;
-  const item = await prisma.submission.findFirst({ where: { id: parsed.data.submissionId, status: "REJECTED", appealStatus: "PENDING" }, select: { id: true, userId: true, campaignId: true, campaign: { select: { title: true } } } });
-  if (!item) return;
-  const overturned = parsed.data.decision === "OVERTURNED";
-  const changed = await prisma.$transaction(async (tx) => {
-    const updated = await tx.submission.updateMany({ where: { id: item.id, status: "REJECTED", appealStatus: "PENDING" }, data: { appealStatus: parsed.data.decision, ...(overturned ? { status: "APPROVED", rejectionReason: null } : {}) } });
-    if (!updated.count) return false;
-    await tx.auditLog.create({ data: { actorId: admin.id, action: `ADMIN_SUBMISSION_APPEAL_${parsed.data.decision}`, entityType: "SUBMISSION", entityId: item.id, details: { note: parsed.data.note } } });
-    await tx.notification.create({ data: { userId: item.userId, type: "SUBMISSION", title: overturned ? "Appeal accepted" : "Appeal reviewed", body: overturned ? `Your appeal was accepted. “${item.campaign.title}” is approved for view tracking.` : `Your appeal for “${item.campaign.title}” was reviewed. The original decision stands.` } });
-    return true;
-  });
+  const changed = await applyContentReviewAppeal({ submissionId: parsed.data.submissionId, decision: parsed.data.decision, note: parsed.data.note, actorId: admin.id });
   if (!changed) return;
-  if (overturned) await recalculateCampaignEarnings(item.campaignId);
   revalidatePath("/admin/submissions"); revalidatePath("/dashboard"); revalidatePath("/brand");
 }
 
@@ -386,8 +440,8 @@ export async function recordManualViews(formData: FormData) {
     note: z.string().trim().max(300).optional().default(""),
   }).safeParse({ submissionId: formData.get("submissionId"), views: formData.get("views"), evidenceUrl: formData.get("evidenceUrl"), note: formData.get("note") ?? "" });
   if (!parsed.success) return;
-  const submission = await prisma.submission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, status: true, campaignId: true } });
-  if (!submission || submission.status !== "APPROVED") return;
+  const submission = await prisma.submission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, status: true, contentReviewStatus: true, contentReviewPassedAt: true, appealStatus: true, campaignId: true } });
+  if (!submission || !(submission.status === "APPROVED" && (submission.contentReviewPassedAt !== null || submission.contentReviewStatus === "LEGACY") || submission.status === "PENDING" && submission.contentReviewStatus === "PASSED" || submission.status === "REJECTED" && submission.appealStatus === "OVERTURNED" && submission.contentReviewStatus === "PASSED")) return;
   const capturedAt = new Date();
   const previous = await prisma.viewSnapshot.findFirst({ where: { submissionId: submission.id }, orderBy: [{ capturedAt: "desc" }, { id: "desc" }], select: { views: true } });
   await prisma.$transaction([
@@ -396,6 +450,7 @@ export async function recordManualViews(formData: FormData) {
     prisma.auditLog.create({ data: { actorId: admin.id, action: "ADMIN_VIEWS_RECORDED", entityType: "SUBMISSION", entityId: submission.id, details: { views: parsed.data.views, evidenceUrl: parsed.data.evidenceUrl, note: parsed.data.note || null } } }),
   ]);
   await flagViewSpike({ submissionId: submission.id, previousViews: previous?.views ?? null, currentViews: parsed.data.views, capturedAt, actorId: admin.id });
+  await evaluateSubmissionEligibility(submission.id, "MANUAL_VIEW");
   await recalculateCampaignEarnings(submission.campaignId);
   revalidatePath("/admin"); revalidatePath("/admin/views"); revalidatePath("/admin/submissions"); revalidatePath("/dashboard"); revalidatePath("/brand");
 }

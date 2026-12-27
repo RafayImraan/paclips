@@ -21,7 +21,6 @@ export function campaignHref(
   filters: CampaignFilterValues,
   overrides: Partial<CampaignFilterValues> = {},
   page?: number,
-  preview = false,
 ) {
   const merged = { ...filters, ...overrides };
   const params = new URLSearchParams();
@@ -29,7 +28,6 @@ export function campaignHref(
     if (value && !(key === "type" && value === "ALL")) params.set(key, value);
   }
   if (page && page > 1) params.set("page", String(page));
-  if (preview) params.set("preview", "content-rewards");
   const query = params.toString();
   return query ? `/campaigns?${query}` : "/campaigns";
 }
@@ -39,13 +37,11 @@ export function CampaignFilters({
   categories,
   languages,
   regions,
-  preview = false,
 }: {
   values: CampaignFilterValues;
   categories: string[];
   languages: string[];
   regions: string[];
-  preview?: boolean;
 }) {
   const tabs = [
     { value: "ALL", label: "All briefs" },
@@ -66,14 +62,13 @@ export function CampaignFilters({
     <div className="ed-filter-strip">
       <form action="/campaigns" method="get">
         <input type="hidden" name="type" value={values.type} />
-        {preview && <input type="hidden" name="preview" value="content-rewards" />}
 
         <div className="ed-filter-top">
           <nav className="ed-tabs" style={{ marginBottom: 0, borderBottom: 0 }} aria-label="Campaign type">
             {tabs.map((tab) => (
               <Link
                 key={tab.value}
-                href={campaignHref(values, { type: tab.value }, 1, preview)}
+                href={campaignHref(values, { type: tab.value }, 1)}
                 className={`ed-tab${values.type === tab.value ? " is-active" : ""}`}
                 aria-current={values.type === tab.value ? "page" : undefined}
               >
@@ -162,7 +157,7 @@ export function CampaignFilters({
         </details>
 
         <div style={{ marginTop: 18, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <Link className="ed-text-link" href={preview ? "/campaigns?preview=content-rewards" : "/campaigns"}>
+          <Link className="ed-text-link" href="/campaigns">
             Reset filters
           </Link>
           <button type="submit" className="ed-btn ed-btn-ink ed-btn-sm">

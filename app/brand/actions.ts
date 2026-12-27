@@ -3,13 +3,13 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/authz";
+import { requireRole, requireUser } from "@/lib/authz";
 import { campaignPoolCents, isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { prisma } from "@/lib/prisma";
 import { getFundingProvider, manualFundingProvider } from "@/server/payments/provider";
 import { enqueueAgentEvent } from "@/server/agent/webhooks";
 import { rejectionReasonMatchesBrief } from "@/lib/campaign-rules";
-import { applySubmissionDecision } from "@/server/submissions/decision";
+import { applyContentReviewDecision } from "@/server/submissions/decision";
 
 export type BrandActionState = { ok: boolean; message: string };
 const id = z.string().trim().min(1).max(40);
@@ -80,7 +80,9 @@ function words(value: string) { return [...new Set(value.split(/[\n,]/).map((wor
 function slugPart(value: string) { return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 55) || "campaign"; }
 
 export async function createCampaign(_previous: BrandActionState, formData: FormData): Promise<BrandActionState> {
-  const user = await requireRole("BRAND");
+  const user = await requireUser();
+  const isAdmin = user.role === "ADMIN";
+  if (!isAdmin && user.role !== "BRAND") return { ok: false, message: "Only a brand owner or PACLIPS admin can submit a campaign." };
   const parsed = campaignFormSchema.safeParse({
     brandId: formData.get("brandId"), title: formData.get("title"), type: formData.get("type"), category: formData.get("category"),
     brief: formData.get("brief"), doRules: formData.get("doRules") ?? "", dontRules: formData.get("dontRules") ?? "",
@@ -101,8 +103,11 @@ export async function createCampaign(_previous: BrandActionState, formData: Form
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Review the campaign fields and try again." };
   if (cents(parsed.data.payPer1k) < 1 || cents(parsed.data.targetPrizePool) < 100) return { ok: false, message: "Set a positive creator rate and a prize pool of at least PKR 1.00." };
-  const brand = await prisma.brand.findFirst({ where: { id: parsed.data.brandId, ownerId: user.id }, select: { id: true } });
-  if (!brand) return { ok: false, message: "You can only create campaigns for a brand you manage." };
+  const brand = await prisma.brand.findFirst({
+    where: { id: parsed.data.brandId, ...(isAdmin ? { verified: true } : { ownerId: user.id }) },
+    select: { id: true, ownerId: true },
+  });
+  if (!brand) return { ok: false, message: isAdmin ? "Choose a verified brand for the campaign." : "You can only create campaigns for a brand you manage." };
   const slug = `${slugPart(parsed.data.title)}-${randomUUID().slice(0, 8)}`;
   const inviteToken = parsed.data.accessType === "PRIVATE" ? randomUUID().replaceAll("-", "") : null;
   const rateEntries = Object.entries({ TIKTOK: parsed.data.rateTikTok, INSTAGRAM: parsed.data.rateInstagram, YOUTUBE: parsed.data.rateYouTube }).filter((entry): entry is [string, string] => Boolean(entry[1]));
@@ -153,16 +158,35 @@ export async function createCampaign(_previous: BrandActionState, formData: Form
     brandId: brand.id,
     status: "PENDING_REVIEW",
   } });
-  const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
-  await prisma.$transaction([
-    prisma.auditLog.create({ data: { actorId: user.id, action: "BRAND_CAMPAIGN_SUBMITTED", entityType: "CAMPAIGN", entityId: campaign.id, details: { reviewStatus: campaign.status } } }),
-    ...(admins.length ? [prisma.notification.createMany({ data: admins.map((admin) => ({ userId: admin.id, type: "CAMPAIGN" as const, title: `Campaign for review: ${campaign.title}`, body: "A brand submitted campaign terms for PACLIPS team review." })) })] : []),
-  ]);
+  const admins = isAdmin ? [] : await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
+  await prisma.$transaction(async (tx) => {
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: isAdmin ? "ADMIN_CAMPAIGN_CREATED_FOR_REVIEW" : "BRAND_CAMPAIGN_SUBMITTED",
+        entityType: "CAMPAIGN",
+        entityId: campaign.id,
+        details: { reviewStatus: campaign.status, createdByAdmin: isAdmin },
+      },
+    });
+    if (!isAdmin && admins.length) {
+      await tx.notification.createMany({ data: admins.map((admin) => ({ userId: admin.id, type: "CAMPAIGN" as const, title: `Campaign for review: ${campaign.title}`, body: "A brand submitted a native PACLIPS campaign for admin review." })) });
+    }
+    if (isAdmin && brand.ownerId) {
+      await tx.notification.create({ data: { userId: brand.ownerId, type: "CAMPAIGN", title: `Campaign created: ${campaign.title}`, body: "PACLIPS created this campaign in your brand workspace. It remains pending review and funding before it can go live." } });
+    }
+  });
   await enqueueAgentEvent("campaign.submitted", { campaignId: campaign.id, brandId: brand.id, title: campaign.title, status: campaign.status });
   revalidatePath("/brand");
   revalidatePath("/brand/campaigns/new");
+  revalidatePath("/admin/campaigns");
+  revalidatePath("/admin/approvals");
+  revalidatePath("/campaigns");
   const invite = inviteToken ? ` Private invite link (share only with invited creators): /campaigns/${campaign.slug}?invite=${inviteToken}` : "";
-  return { ok: true, message: `“${campaign.title}” was submitted for PACLIPS review. It is not live until approved and funded.${invite}` };
+  const message = isAdmin
+    ? `“${campaign.title}” was created in the native PACLIPS marketplace and queued for terms review. It stays offline until approved and funded.${invite}`
+    : `“${campaign.title}” was submitted for PACLIPS review. It is not live until approved and funded.${invite}`;
+  return { ok: true, message };
 }
 
 export async function reviewCampaignApplication(formData: FormData) {
@@ -185,25 +209,33 @@ export async function reviewCampaignApplication(formData: FormData) {
 
 export async function reviewBrandSubmission(formData: FormData) {
   const user = await requireRole("BRAND");
-  const parsed = z.object({ submissionId: id, decision: z.enum(["APPROVE", "REJECT"]), reason: z.string().trim().max(500).optional().default("") }).safeParse({ submissionId: formData.get("submissionId"), decision: formData.get("decision"), reason: formData.get("reason") ?? "" });
-  if (!parsed.success || parsed.data.decision === "REJECT" && parsed.data.reason.length < 3) return;
-  const item = await prisma.submission.findFirst({ where: { id: parsed.data.submissionId, status: "PENDING", campaign: { reviewMode: "BRAND", OR: [{ brand: { ownerId: user.id } }, { brand: { members: { some: { userId: user.id, role: { in: ["ADMIN", "MODERATOR"] } } } } }] } }, select: { id: true, userId: true, campaignId: true, campaign: { select: { title: true, brief: true, rules: true } } } });
+  const parsed = z.object({ submissionId: id, decision: z.enum(["APPROVE", "REJECT", "CHANGES_REQUESTED", "NEEDS_PUBLIC_ACCESS", "MANUAL_REVIEW_REQUIRED"]), reason: z.string().trim().max(500).optional().default("") }).safeParse({ submissionId: formData.get("submissionId"), decision: formData.get("decision"), reason: formData.get("reason") ?? "" });
+  if (!parsed.success || parsed.data.decision !== "APPROVE" && parsed.data.reason.length < 3) return;
+  const item = await prisma.submission.findFirst({ where: { id: parsed.data.submissionId, contentReviewStatus: { in: ["PENDING_REVIEW", "NEEDS_PUBLIC_ACCESS", "MANUAL_REVIEW_REQUIRED", "CHANGES_REQUESTED", "PASSED"] }, campaign: { reviewMode: "BRAND", OR: [{ brand: { ownerId: user.id } }, { brand: { members: { some: { userId: user.id, role: { in: ["ADMIN", "MODERATOR"] } } } } }] } }, select: { id: true, userId: true, campaignId: true, campaign: { select: { title: true, brief: true, rules: true } } } });
   if (!item) return;
   if (parsed.data.decision === "REJECT" && !rejectionReasonMatchesBrief(item.campaign.brief, item.campaign.rules, parsed.data.reason)) return;
-  const approved = parsed.data.decision === "APPROVE";
-  const title = approved ? "Clip approved" : "Clip needs an update";
-  const body = approved ? `Your post for “${item.campaign.title}” was approved and is eligible for view tracking and earnings.` : `Your post for “${item.campaign.title}” was not approved. ${parsed.data.reason}`;
-  const changed = await applySubmissionDecision({
+  const decision = parsed.data.decision === "APPROVE" ? "PASSED" : parsed.data.decision === "REJECT" ? "REJECTED" : parsed.data.decision;
+  const title = decision === "PASSED" ? "Content review passed" : decision === "NEEDS_PUBLIC_ACCESS" ? "Public access needed" : decision === "MANUAL_REVIEW_REQUIRED" ? "Manual content recheck required" : decision === "CHANGES_REQUESTED" ? "Content changes requested" : "Content review rejected";
+  const body = decision === "PASSED"
+    ? `A human reviewer accepted the content of your post for “${item.campaign.title}”. This is only a content-review decision; eligibility, earnings, and payout are handled separately.`
+    : decision === "NEEDS_PUBLIC_ACCESS"
+      ? `A reviewer could not access your post for “${item.campaign.title}”. Make the same post public, then tell PACLIPS within 48 hours. Public access alone does not approve the content.`
+      : decision === "MANUAL_REVIEW_REQUIRED"
+        ? `A reviewer requested a manual content recheck for “${item.campaign.title}”. No financial state was changed.`
+        : decision === "CHANGES_REQUESTED"
+          ? `A reviewer requested changes to your post for “${item.campaign.title}”. ${parsed.data.reason}`
+          : `A reviewer rejected the content for “${item.campaign.title}”. ${parsed.data.reason}`;
+  const changed = await applyContentReviewDecision({
     submissionId: item.id,
     campaignId: item.campaignId,
-    decision: approved ? "APPROVED" : "REJECTED",
-    reason: approved ? undefined : parsed.data.reason,
+    decision,
+    reason: parsed.data.reason || undefined,
     actorId: user.id,
     actorKind: "BRAND",
-    auditAction: approved ? "BRAND_SUBMISSION_APPROVED" : "BRAND_SUBMISSION_REJECTED",
+    auditAction: `BRAND_CONTENT_REVIEW_${decision}`,
     title,
     body,
-    details: approved ? undefined : { reason: parsed.data.reason },
+    details: parsed.data.reason ? { reason: parsed.data.reason } : undefined,
   });
   if (changed) { revalidatePath("/brand"); revalidatePath("/dashboard"); revalidatePath("/admin/submissions"); }
 }

@@ -109,6 +109,51 @@ enum SubmissionStatus {
   REJECTED
 }
 
+enum ContentReviewStatus {
+  LEGACY
+  PENDING_REVIEW
+  NEEDS_PUBLIC_ACCESS
+  MANUAL_REVIEW_REQUIRED
+  PASSED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum PartnerCreatorEligibility {
+  REVIEW_REQUIRED
+  PK_ALLOWED
+  PK_EXCLUDED
+}
+
+enum PartnerCampaignReviewStatus {
+  REVIEW_REQUIRED
+  APPROVED
+  REJECTED
+}
+
+enum PartnerSubmissionMode {
+  PUBLIC_URL
+  CONTENT_REWARDS_DIRECT
+  DRAFT_FILE
+  PUBLIC_URL_AND_DRAFT_FILE
+}
+
+enum PartnerCampaignSourceCheckState {
+  CHECK_REQUIRED
+  MANUALLY_CHECKED
+  SOURCE_UNAVAILABLE
+}
+
+enum PartnerSubmissionStatus {
+  RECEIVED
+  FORWARDED
+  SOURCE_APPROVED
+  SOURCE_REJECTED
+  ON_HOLD
+  SOURCE_SETTLED
+  PAID
+}
+
 enum EarningStatus {
   PENDING
   APPROVED
@@ -209,6 +254,8 @@ model User {
   submissionFeedback SubmissionFeedback[]
   drafts          DraftSubmission[]
   draftsReviewed  DraftSubmission[] @relation("DraftReviewedBy")
+  partnerSubmissions PartnerSubmission[]
+  submissionContentReviews Submission[] @relation("SubmissionContentReviewer")
   brandMemberships BrandMember[]
   brandBans       BrandBan[]
   brandBansCreated BrandBan[] @relation("BrandBanCreatedBy")
@@ -422,6 +469,83 @@ model Campaign {
   @@index([brandId, status])
 }
 
+model PartnerCampaign {
+  id                    String                    @id @default(cuid())
+  provider              String                    @default("content_rewards")
+  sourceCampaignId      String
+  sourceOrganizationId  String
+  sourceName            String
+  sourceDescription     String?                   @db.Text
+  sourceStatus          String
+  sourceVisibility      String
+  sourceAccess          String
+  sourceType            String
+  sourcePlatforms       Json
+  sourceResources       Json?
+  sourceBudget          Json?
+  sourceBudgetState     String?
+  sourceRemainingMinor  Int?
+  sourceSnapshot        Json
+  sourceTermsHash       String
+  approvedTermsHash     String?
+  sourceUrl             String
+  displayBrand          String?
+  contentRecipientName  String?
+  localTitle            String?
+  localBrief            String?                   @db.Text
+  localRules            Json?
+  localRulesText        String?                   @db.Text
+  creatorEligibility    PartnerCreatorEligibility @default(REVIEW_REQUIRED)
+  reviewStatus          PartnerCampaignReviewStatus @default(REVIEW_REQUIRED)
+  submissionMode        PartnerSubmissionMode     @default(PUBLIC_URL)
+  creatorOfferLabel     String?
+  creatorOfferText      String?                   @db.Text
+  publishedAt           DateTime?
+  lastSourceCheckedAt   DateTime?
+  sourceCheckState      PartnerCampaignSourceCheckState @default(CHECK_REQUIRED)
+  sourceCheckNote       String?                   @db.Text
+  reviewedAt            DateTime?
+  reviewedById          String?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  submissions           PartnerSubmission[]
+
+  @@unique([provider, sourceOrganizationId, sourceCampaignId], map: "PartnerCampaign_sourceCampaignId_key")
+  @@index([publishedAt, sourceStatus, creatorEligibility])
+  @@index([reviewStatus, updatedAt])
+  @@index([sourceOrganizationId, sourceStatus])
+}
+
+model PartnerSubmission {
+  id                    String                 @id @default(cuid())
+  partnerCampaignId     String
+  userId                String
+  url                   String                 @unique
+  sourceCreatorId       String?
+  sourceSubmissionId    String?
+  consentedAt           DateTime
+  consentTermsHash      String
+  status                PartnerSubmissionStatus @default(RECEIVED)
+  reviewerNote          String?                @db.Text
+  forwardedAt           DateTime?
+  sourceReceiptMinor    Int?
+  sourceReceiptCurrency String?
+  creatorShareBps       Int?
+  creatorPayoutMinor    Int?
+  creatorPayoutCurrency String?
+  sourceReceiptReference String?
+  paymentReference      String?
+  receiptRecordedAt     DateTime?
+  paidAt                DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  partnerCampaign       PartnerCampaign        @relation(fields: [partnerCampaignId], references: [id], onDelete: Restrict)
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([partnerCampaignId, status, createdAt])
+  @@index([userId, status, createdAt])
+}
+
 model CampaignMilestone {
   id         String                @id @default(cuid())
   campaignId String
@@ -474,6 +598,16 @@ model Submission {
   url             String           @unique
   externalId      String?
   status          SubmissionStatus @default(PENDING)
+  contentReviewStatus ContentReviewStatus @default(PENDING_REVIEW)
+  contentReviewNote String? @db.Text
+  contentReviewedAt DateTime?
+  contentReviewPassedAt DateTime?
+  contentReviewedById String?
+  accessRequestedAt DateTime?
+  accessWindowExpiresAt DateTime?
+  creatorReportedPublicAt DateTime?
+  contentReviewIncidentAt DateTime?
+  contentReviewIncidentNote String? @db.Text
   rejectionReason String?          @db.Text
   flags           String[]         @default([])
   lastViewSyncAt  DateTime?
@@ -501,6 +635,7 @@ model Submission {
   updatedAt       DateTime         @updatedAt
   campaign        Campaign         @relation(fields: [campaignId], references: [id], onDelete: Restrict)
   user            User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  contentReviewer User?            @relation("SubmissionContentReviewer", fields: [contentReviewedById], references: [id], onDelete: SetNull)
   socialAccount   SocialAccount?   @relation(fields: [socialAccountId], references: [id], onDelete: SetNull)
   parentSubmission Submission?     @relation("SubmissionResubmissions", fields: [parentSubmissionId], references: [id], onDelete: SetNull)
   resubmissions   Submission[]     @relation("SubmissionResubmissions")
@@ -510,6 +645,7 @@ model Submission {
   draft           DraftSubmission? @relation(fields: [draftId], references: [id], onDelete: SetNull)
 
   @@index([campaignId, status, submittedAt])
+  @@index([contentReviewStatus, accessWindowExpiresAt])
   @@index([parentSubmissionId])
   @@index([userId, status, submittedAt])
   @@index([platform, externalId])
