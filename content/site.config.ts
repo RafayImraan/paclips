@@ -11,8 +11,9 @@ export const siteConfig = {
   socialLinks: { instagram: "", tiktok: "", youtube: "" },
   platformFeePercent: 10,
   eligibleViewsThreshold: 20_000,
-  minimumPayoutPkr: 20_000,
+  minimumPayoutPkr: 1_000,
   maximumPayoutPkr: 80_000,
+  payoutProcessingCycle: "Weekly, Fridays (PKT)",
   reviewWindow: "Per campaign brief",
   supportedPlatforms: ["Instagram", "TikTok", "YouTube"],
 } as const;

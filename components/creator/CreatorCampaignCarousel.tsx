@@ -9,6 +9,7 @@ import { JoinCampaignButton } from "@/components/creator/JoinCampaignButton";
 export type CreatorCampaignSlide = {
   id: string;
   slug: string;
+  href?: string;
   title: string;
   brand: string;
   category: string;
@@ -106,7 +107,7 @@ export function CreatorCampaignCarousel({
       <div className="creator-carousel-track" ref={trackRef} onScroll={updatePosition}>
         {items.map((item, index) => (
           <article className="creator-carousel-slide" data-active={index === activeIndex} key={item.id}>
-            <Link href={`/campaigns/${item.slug}`} className="creator-carousel-cover" aria-label={`Open ${item.title}`}>
+            <Link href={item.href ?? `/campaigns/${item.slug}`} className="creator-carousel-cover" aria-label={`Open ${item.title}`}>
               <Image src={coverForSlug(item.slug)} alt={`${item.title} cover`} width={900} height={675} sizes="(max-width: 720px) 85vw, 40vw" unoptimized loading="lazy" />
               <span className={item.type === "CLIPPING" ? "is-clipping" : ""}>
                 {item.type === "CLIPPING" ? "CLIPPING" : "UGC"}
@@ -120,7 +121,7 @@ export function CreatorCampaignCarousel({
               </div>
 
               <h3>
-                <Link href={`/campaigns/${item.slug}`}>{item.title}</Link>
+                <Link href={item.href ?? `/campaigns/${item.slug}`}>{item.title}</Link>
               </h3>
 
               <div className="creator-carousel-reward">
@@ -154,7 +155,7 @@ export function CreatorCampaignCarousel({
                 {item.joinable ? (
                   <JoinCampaignButton campaignId={item.id} compact />
                 ) : (
-                  <Link className="creator-carousel-link" href={`/campaigns/${item.slug}`}>
+                  <Link className="creator-carousel-link" href={item.href ?? `/campaigns/${item.slug}`}>
                     Open brief <ArrowUpRight size={14} aria-hidden="true" />
                   </Link>
                 )}

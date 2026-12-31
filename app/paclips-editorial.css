@@ -866,6 +866,35 @@ img, video, svg { display: block; max-width: 100%; }
   object-fit: cover;
   transition: transform 0.7s var(--ease);
 }
+
+.partner-card-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 72% 18%, rgba(255, 207, 75, .32), transparent 28%), radial-gradient(ellipse at 18% 90%, rgba(33, 82, 194, .42), transparent 42%), linear-gradient(145deg, #10131c, #292619 54%, #0c1018);
+}
+.partner-card-visual::before, .partner-card-visual::after {
+  content: "$";
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 226, 145, .45);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #e9c66b, #78521d);
+  color: #fff4ca;
+  font: 800 16px/1 var(--font-mono);
+  box-shadow: inset 0 0 0 4px rgba(53, 39, 12, .22), 0 8px 22px rgba(0,0,0,.3);
+  animation: partner-coin-float 5s ease-in-out infinite alternate;
+}
+.partner-card-visual::before { left: 21%; top: 24%; transform: rotate(-18deg); }
+.partner-card-visual::after { right: 19%; bottom: 25%; width: 28px; animation-delay: -2.4s; }
+.partner-card-visual-mark { color: rgba(255,255,255,.92); font-size: clamp(82px, 12vw, 145px); font-weight: 900; letter-spacing: -.12em; text-shadow: 0 5px 35px rgba(255,210,91,.22); }
+.partner-card-brief { display: -webkit-box; min-height: 4.5em; overflow: hidden; color: var(--ink-2); font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+@keyframes partner-coin-float { to { translate: 6px -10px; rotate: 18deg; } }
+@media (prefers-reduced-motion: reduce) { .partner-card-visual::before, .partner-card-visual::after { animation: none; } }
 .ed-campaign-card:hover .ed-card-photo img {
   transform: scale(1.045);
 }

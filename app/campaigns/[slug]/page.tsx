@@ -14,6 +14,8 @@ import { ShareBriefButton } from "@/components/campaigns/ShareBriefButton";
 import { showcaseCampaigns } from "@/content/showcase-campaigns";
 import { constantTimeEqual } from "@/server/security/guards";
 import { absoluteUrl, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
+import { PartnerCampaignExperience } from "@/components/campaigns/PartnerCampaignExperience";
+import { isPartnerCampaignPublishable } from "@/server/partner-campaigns/policy";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +82,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     if (db.accessType === "PRIVATE") return { title: "Private campaign", robots: { index: false, follow: false } };
     const cover = resolveDetailCover(db.thumbnail, slug);
     const ogImg = cover.startsWith("https://") ? cover : absoluteUrl(cover);
-    const description = `${db.brand.name} paid ${db.type.toLowerCase()} campaign (${formatPkr(campaignPoolCents(db))} prize pool, ${creatorFeeLabel(db.creatorFeeBps)} creator fee). ${db.brief.slice(0, 120)}`;
+    const description = `${db.brand.name} ${db.type.toLowerCase()} campaign (${formatPkr(campaignPoolCents(db))} prize pool, ${creatorFeeLabel(db.creatorFeeBps)} creator fee). ${db.brief.slice(0, 120)}`;
     return {
       title: `${db.title} — ${formatPkr(campaignPoolCents(db))} Pool`,
       description,
@@ -95,12 +97,23 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       twitter: { card: "summary_large_image", title: db.title, description, images: [ogImg] },
     };
   }
+  const partner = await prisma.partnerCampaign.findUnique({ where: { id: slug } }).catch(() => null);
+  if (partner?.publishedAt && isPartnerCampaignPublishable(partner) && partner.localTitle) {
+    const description = partner.localBrief?.slice(0, 160) ?? "PACLIPS-managed creator campaign brief for Pakistan-based creators.";
+    return {
+      title: `${partner.localTitle} · PACLIPS`,
+      description,
+      alternates: { canonical: `/campaigns/${slug}` },
+      openGraph: { title: `${partner.localTitle} · PACLIPS`, description, url: absoluteUrl(`/campaigns/${slug}`), type: "article" },
+      twitter: { card: "summary_large_image", title: `${partner.localTitle} · PACLIPS`, description },
+    };
+  }
   const fallback = process.env.NODE_ENV !== "production" ? showcaseCampaigns.find((c) => c.slug === slug) : null;
   if (fallback) {
     const ogImg = absoluteUrl(resolveDetailCover(fallback.thumbnail, slug));
     return {
       title: fallback.title,
-      description: `${fallback.brand.name} — ${fallback.brief.slice(0, 140)}`,
+      description: `${fallback.brand.name} campaign — ${fallback.brief.slice(0, 140)}`,
       alternates: { canonical: `/campaigns/${slug}` },
       openGraph: { title: fallback.title, images: [{ url: ogImg, alt: fallback.title }] },
     };
@@ -119,6 +132,10 @@ export default async function CampaignDetailPage({
   const inviteToken = Array.isArray(query.invite) ? query.invite[0] ?? "" : query.invite ?? "";
 
   const dbCampaign = await fetchDbCampaign(slug);
+  if (!dbCampaign) {
+    const partner = await prisma.partnerCampaign.findUnique({ where: { id: slug } }).catch(() => null);
+    if (partner?.publishedAt && isPartnerCampaignPublishable(partner)) return <PartnerCampaignExperience id={slug} query={query} />;
+  }
   const fallback = process.env.NODE_ENV !== "production" && !dbCampaign ? showcaseCampaigns.find((c) => c.slug === slug) : null;
   if (!dbCampaign && !fallback) notFound();
   if (dbCampaign && ((dbCampaign.status !== "ACTIVE" && dbCampaign.status !== "COMPLETED") || !isCampaignReadyForCreators(dbCampaign) || (dbCampaign.accessType === "PRIVATE" && !constantTimeEqual(inviteToken, dbCampaign.inviteToken)))) {

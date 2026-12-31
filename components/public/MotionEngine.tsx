@@ -224,24 +224,9 @@ export function MotionEngine({ children }: Readonly<{ children?: ReactNode }>) {
         );
       });
 
-      const closingTitle = document.querySelector<HTMLElement>(".ed-closing-inner h2");
-      if (closingTitle && window.matchMedia("(min-width: 721px)").matches) {
-        gsap.fromTo(
-          closingTitle,
-          { x: -16 },
-          {
-            x: 10,
-            ease: "none",
-            immediateRender: false,
-            scrollTrigger: {
-              trigger: closingTitle,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: 0.6,
-            },
-          },
-        );
-      }
+      // Keep headings free of GSAP-written inline transforms. React owns their
+      // initial attributes, and changing a heading style during hydration can
+      // produce a server/client mismatch on a hard load.
     });
 
     ScrollTrigger.refresh();

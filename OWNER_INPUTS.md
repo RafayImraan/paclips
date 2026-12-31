@@ -2,6 +2,10 @@
 
 Replace these placeholders before production launch. Keep private values in the host's secret manager or an ignored local `.env` file.
 
+## Release gate
+
+The local environment-format check passed for this workspace. It does not verify database connectivity, Google API access, the deployed environment, or the Apps Script edit trigger. Before public launch, apply the reviewed Prisma migrations, run the project's build and release checks in the deployment pipeline, confirm the production secrets and domain, and complete the legal, funding, payout, and support decisions below. The launch lock is opt-in; production defaults to the usable website.
+
 | Value | Current placeholder | Where to set it |
 | --- | --- | --- |
 | Public site domain | `paclips.example.com` | DNS, Caddy/host settings, Auth.js callback URLs |
@@ -11,16 +15,17 @@ Replace these placeholders before production launch. Keep private values in the 
 | Booking link | Empty | `content/site.config.ts` |
 | Community URL | Empty | `content/site.config.ts` |
 | Social profile URLs | Empty | `content/site.config.ts` |
-| Brand logo | Supplied PACLIPS logo | `public/images/pa-clips-logo.jpeg` |
+| Brand logo | Refreshed PACLIPS layered play mark | `components/brand/PaclipsLogo.tsx` and `app/icon.svg` |
 | Creator rate, fee, payout minimum, PKR display rate | Sample configuration values | `content/site.config.ts`; confirm business policy before launch |
-| Creator fee | 0 basis points by default; no creator fee is deducted until the client selects a rate | Campaign `creatorFeeBps`; record the approved fee before enabling a nonzero value |
+| Sourced campaign creator share | Creator-facing pool/rates and creator settlement are 75% of the source campaign amounts; PACLIPS retains 25% before transfer and FX costs. This applies to every sourced campaign. | `PARTNER_CREATOR_SHARE_BPS = 7_500` in `server/partner-campaigns/manual.ts`; keep listing, brief, dashboard, and settlement calculations aligned |
+| Brand-created campaign creator terms | The 25% sourced-campaign adjustment does not apply. The brand sets creator compensation in its campaign terms; any separate creator fee defaults to 0 basis points. | Campaign `creatorFeeBps` and the approved campaign offer; disclose any nonzero fee before publication |
 | Brand platform fee | Campaign-linked brand funding deducts 10% before the net amount is credited to the campaign pool; general funding is not allocated automatically | `Campaign.platformFeeBps`; the billing form must disclose the fee and net pool credit before a brand requests a transfer |
 | Minimum/maximum per-clip earnings | No minimum and no cap by default | Campaign `minimumClipCents` / `maximumClipCents`; choose optional client policy values |
 | Payment models and platform rates | CPM only; platform-specific rates fall back to the campaign CPM | Campaign payment model and TikTok/Instagram/YouTube rate fields; confirm whether flat-per-post should be available to brands |
 | Campaign access and review | Open access and PACLIPS admin review by default | Per-campaign access type: open/application/private; review mode: admin/brand. Confirm brand moderation responsibilities |
 | Baseline, earning window, rounds, and hold | Submission baseline opt-in; window, period, and hold default to 0/off for existing behavior | Per-campaign `trackFromSubmission`, `earningsWindowDays`, `earningPeriodDays`, and `holdDays`; confirm the window/round/hold policy |
 | Submission recency | Disabled by default | Per-campaign `submissionWindowMinutes`; provide platform API permissions for reliable publish-time checks |
-| Creator withdrawal limits | Current code uses PKR 20,000 minimum and PKR 80,000 maximum; confirm the policy and supported regions before launch | `content/site.config.ts`; campaign pool amounts and eligible earnings remain separate from withdrawal limits |
+| Creator withdrawal limits | Current code uses PKR 1,000 minimum and PKR 80,000 maximum; confirm the policy and supported regions before launch | `content/site.config.ts`; campaign pool amounts and eligible earnings remain separate from withdrawal limits |
 | Rules applying to every campaign | Draft PACLIPS rules require client approval | `content-guidelines` and submit-time rules; approve original wording and moderation policy |
 | Terms/privacy legal review | Public copy is general and does not identify the contracting entity, governing law, processors, retention periods, or jurisdiction-specific rights | Legal counsel must approve or complete these details before launch |
 | PostgreSQL connection | Not provided here | `DATABASE_URL` secret |

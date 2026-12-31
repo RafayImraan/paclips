@@ -1,0 +1,5 @@
+ALTER TYPE "PartnerSubmissionStatus" ADD VALUE IF NOT EXISTS 'ADMIN_APPROVED';
+
+ALTER TABLE "PartnerSubmission"
+  ADD COLUMN IF NOT EXISTS "googleSheetSyncedAt" TIMESTAMP(3),
+  ADD COLUMN IF NOT EXISTS "googleSheetSyncError" TEXT;

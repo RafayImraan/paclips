@@ -132,7 +132,7 @@ export function HeroCinemaStage() {
               ref={videoRef}
               className="ed-cinema-video"
               src="/videos/hero-reel-web.mp4"
-              poster="/images/hero-poster.jpg"
+              poster="/images/paclips-creator-3d.svg"
               autoPlay
               muted
               loop

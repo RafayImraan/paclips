@@ -15,6 +15,7 @@ import { siteConfig } from "@/content/site.config";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, safeJsonLd } from "@/lib/seo";
 import { isCampaignReadyForCreators } from "@/lib/campaign-economics";
+import { getApprovedPartnerCampaigns } from "@/server/partner-campaigns/public-listing";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,12 @@ async function getCampaigns(): Promise<CampaignCardData[]> {
 }
 
 export default async function HomePage() {
-  const campaigns = await getCampaigns();
+  const [campaigns, partnerCampaigns] = await Promise.all([
+    getCampaigns(),
+    getApprovedPartnerCampaigns(),
+  ]);
+  const featuredPartnerCampaigns = partnerCampaigns.slice(0, 3);
+  const featuredCampaigns = campaigns.slice(0, Math.max(0, 6 - featuredPartnerCampaigns.length));
   const homeJsonLd = [
     {
       "@context": "https://schema.org",
@@ -62,12 +68,20 @@ export default async function HomePage() {
       "@context": "https://schema.org",
       "@type": "ItemList",
       name: "Active PACLIPS Creator Campaigns",
-      itemListElement: campaigns.map((c, idx) => ({
-        "@type": "ListItem",
-        position: idx + 1,
-        name: c.title,
-        url: absoluteUrl(`/campaigns/${c.slug}`),
-      })),
+      itemListElement: [
+        ...featuredCampaigns.map((c, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: c.title,
+          url: absoluteUrl(`/campaigns/${c.slug}`),
+        })),
+        ...featuredPartnerCampaigns.map((c, idx) => ({
+          "@type": "ListItem",
+          position: featuredCampaigns.length + idx + 1,
+          name: c.localTitle,
+          url: absoluteUrl(`/campaigns/${c.id}`),
+        })),
+      ],
     },
   ];
 
@@ -185,7 +199,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <CampaignFilter campaigns={campaigns} />
+          <CampaignFilter campaigns={featuredCampaigns} partnerCampaigns={featuredPartnerCampaigns} />
         </div>
       </section>
 

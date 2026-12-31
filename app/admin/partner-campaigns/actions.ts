@@ -8,8 +8,9 @@ import { requireRole } from "@/lib/authz";
 import { prisma } from "@/lib/prisma";
 import { isPartnerCampaignPublishable, manualPartnerSourceTermsHash, partnerPublicTermsHash } from "@/server/partner-campaigns/policy";
 import { calculatePartnerCreatorShare, contentRewardsCampaignIdFromUrl, decimalAmountToMinor, manualPartnerPlatforms, manualPartnerResources, PARTNER_CREATOR_SHARE_BPS } from "@/server/partner-campaigns/manual";
+import { syncPartnerSubmissionSnapshot } from "@/server/partner-campaigns/google-sheet-sync";
 
-const sourceUrlSchema = z.string().trim().url().max(2048).refine((value) => contentRewardsCampaignIdFromUrl(value) !== null, "Use the official Content Rewards campaign URL.");
+const sourceUrlSchema = z.string().trim().url().max(2048).refine((value) => contentRewardsCampaignIdFromUrl(value) !== null, "Use a valid official campaign page URL.");
 
 const manualCampaignSchema = z.object({
   partnerCampaignId: z.string().trim().max(64).optional().default(""),
@@ -26,11 +27,13 @@ const manualCampaignSchema = z.object({
   sourcePlatforms: z.string().trim().min(2).max(200),
   sourceResourcesText: z.string().trim().max(10_000).optional().default(""),
   sourceBudgetState: z.enum(["funded", "unfunded", "unknown"]),
+  sourceTotalAmount: z.string().trim().max(16).regex(/^\d{0,8}(?:\.\d{1,2})?$/).optional().default(""),
   sourceRemainingAmount: z.string().trim().max(16).regex(/^\d{0,8}(?:\.\d{1,2})?$/).optional().default(""),
   sourceCurrency: z.string().trim().regex(/^[A-Za-z]{3}$/).default("USD"),
   sourceCheckConfirmed: z.enum(["yes", "no"]).default("no"),
+  publicationRightsConfirmed: z.enum(["yes", "no"]).default("no"),
   sourceCheckNote: z.string().trim().max(500).optional().default(""),
-  submissionMode: z.enum(["PUBLIC_URL", "CONTENT_REWARDS_DIRECT"]),
+  submissionMode: z.literal("PUBLIC_URL"),
   displayBrand: z.string().trim().min(2).max(100),
   contentRecipientName: z.string().trim().min(2).max(150),
   localTitle: z.string().trim().min(3).max(180),
@@ -43,6 +46,10 @@ const manualCampaignSchema = z.object({
 
 function toJson(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+}
+
+function moneyLabel(amount: number | null, currency: string | null) {
+  return amount != null && currency ? `${currency} ${(amount / 100).toFixed(2)}` : "Not recorded";
 }
 
 export async function saveManualPartnerCampaign(formData: FormData) {
@@ -62,9 +69,11 @@ export async function saveManualPartnerCampaign(formData: FormData) {
     sourcePlatforms: formData.get("sourcePlatforms"),
     sourceResourcesText: formData.get("sourceResourcesText") ?? "",
     sourceBudgetState: formData.get("sourceBudgetState"),
+    sourceTotalAmount: formData.get("sourceTotalAmount") ?? "",
     sourceRemainingAmount: formData.get("sourceRemainingAmount") ?? "",
     sourceCurrency: formData.get("sourceCurrency") ?? "USD",
     sourceCheckConfirmed: formData.get("sourceCheckConfirmed") ?? "no",
+    publicationRightsConfirmed: formData.get("publicationRightsConfirmed") ?? "no",
     sourceCheckNote: formData.get("sourceCheckNote") ?? "",
     submissionMode: formData.get("submissionMode"),
     displayBrand: formData.get("displayBrand"),
@@ -86,8 +95,10 @@ export async function saveManualPartnerCampaign(formData: FormData) {
   if (!platforms || !resources) redirect("/admin/partner-campaigns?notice=source-data");
 
   const sourceCurrency = parsed.data.sourceCurrency.toUpperCase();
+  const sourceTotalMinor = parsed.data.sourceTotalAmount ? decimalAmountToMinor(parsed.data.sourceTotalAmount) : null;
   const sourceRemainingMinor = parsed.data.sourceRemainingAmount ? decimalAmountToMinor(parsed.data.sourceRemainingAmount) : null;
-  if (parsed.data.sourceBudgetState === "funded" && (!sourceRemainingMinor || sourceRemainingMinor <= 0)) redirect("/admin/partner-campaigns?notice=budget");
+  if (parsed.data.sourceBudgetState === "funded" && (!sourceTotalMinor || sourceTotalMinor <= 0 || !sourceRemainingMinor || sourceRemainingMinor <= 0)) redirect("/admin/partner-campaigns?notice=budget");
+  if (sourceTotalMinor !== null && sourceRemainingMinor !== null && sourceTotalMinor < sourceRemainingMinor) redirect("/admin/partner-campaigns?notice=budget");
 
   const sourceTermsInput = {
     sourceCampaignId,
@@ -100,6 +111,7 @@ export async function saveManualPartnerCampaign(formData: FormData) {
     sourcePlatforms: platforms,
     sourceResources: resources,
     sourceBudgetState: parsed.data.sourceBudgetState,
+    sourceTotalMinor: sourceTotalMinor ?? sourceRemainingMinor,
     sourceRemainingMinor,
   };
   const sourceTermsHash = manualPartnerSourceTermsHash(sourceTermsInput);
@@ -109,13 +121,15 @@ export async function saveManualPartnerCampaign(formData: FormData) {
     ? "SOURCE_UNAVAILABLE"
     : checked ? "MANUALLY_CHECKED" : "CHECK_REQUIRED";
   const remaining = sourceRemainingMinor === null ? null : { value: sourceRemainingMinor, currency: sourceCurrency.toLowerCase() };
-  const sourceBudget = toJson({ state: parsed.data.sourceBudgetState, remaining });
+  const budgetTotal = sourceTotalMinor ?? sourceRemainingMinor;
+  const sourceBudget = toJson({ state: parsed.data.sourceBudgetState, budget: budgetTotal === null ? null : { value: budgetTotal, currency: sourceCurrency.toLowerCase() }, remaining });
   const sourceSnapshot = toJson({ ...sourceTermsInput, sourceBudget, manuallyChecked: checked, checkedAt: checked ? now.toISOString() : null });
   const existing = parsed.data.partnerCampaignId
     ? await prisma.partnerCampaign.findUnique({ where: { id: parsed.data.partnerCampaignId } })
     : null;
   if (parsed.data.partnerCampaignId && !existing) redirect("/admin/partner-campaigns?notice=missing");
   if (parsed.data.decision === "PUBLISH" && !checked) redirect("/admin/partner-campaigns?notice=check-source");
+  if (parsed.data.decision === "PUBLISH" && parsed.data.publicationRightsConfirmed !== "yes") redirect("/admin/partner-campaigns?notice=rights");
 
   const reviewStatus: "REVIEW_REQUIRED" | "APPROVED" | "REJECTED" = parsed.data.decision === "REJECT" ? "REJECTED" : parsed.data.decision === "PUBLISH" ? "APPROVED" : "REVIEW_REQUIRED";
   const lastSourceCheckedAt = checked ? now : existing?.lastSourceCheckedAt ?? null;
@@ -168,7 +182,7 @@ export async function saveManualPartnerCampaign(formData: FormData) {
         action: existing ? `ADMIN_PARTNER_CAMPAIGN_${parsed.data.decision}` : "ADMIN_PARTNER_CAMPAIGN_CREATED",
         entityType: "PARTNER_CAMPAIGN",
         entityId: saved.id,
-        details: { decision: parsed.data.decision, sourceCampaignId, creatorEligibility: parsed.data.creatorEligibility, sourceChecked: checked },
+        details: { decision: parsed.data.decision, sourceCampaignId, creatorEligibility: parsed.data.creatorEligibility, sourceChecked: checked, publicationRightsConfirmed: parsed.data.publicationRightsConfirmed === "yes" },
       },
     });
   } catch (error) {
@@ -178,43 +192,11 @@ export async function saveManualPartnerCampaign(formData: FormData) {
 
   revalidatePath("/admin/partner-campaigns");
   revalidatePath("/campaigns");
-  if (existing) revalidatePath(`/partner-campaigns/${existing.id}`);
+  if (existing) {
+    revalidatePath(`/partner-campaigns/${existing.id}`);
+    revalidatePath(`/campaigns/${existing.id}`);
+  }
   redirect("/admin/partner-campaigns?notice=saved");
-}
-
-export async function updatePartnerSubmissionStatus(formData: FormData) {
-  const admin = await requireRole("ADMIN");
-  const parsed = z.object({
-    submissionId: z.string().trim().min(1).max(64),
-    status: z.enum(["FORWARDED", "SOURCE_APPROVED", "SOURCE_REJECTED", "ON_HOLD"]),
-    sourceSubmissionId: z.string().trim().max(160).optional().default(""),
-    note: z.string().trim().max(1000).optional().default(""),
-  }).safeParse({
-    submissionId: formData.get("submissionId"),
-    status: formData.get("status"),
-    sourceSubmissionId: formData.get("sourceSubmissionId") ?? "",
-    note: formData.get("note") ?? "",
-  });
-  if (!parsed.success) return;
-  const submission = await prisma.partnerSubmission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, partnerCampaignId: true, status: true } });
-  if (!submission || ["PAID", "SOURCE_SETTLED"].includes(submission.status)) return;
-  if (parsed.data.status === "SOURCE_APPROVED" && submission.status !== "FORWARDED") return;
-  if (parsed.data.status === "SOURCE_REJECTED" && !["FORWARDED", "ON_HOLD"].includes(submission.status)) return;
-  await prisma.$transaction(async (tx) => {
-    const row = await tx.partnerSubmission.update({
-      where: { id: submission.id },
-      data: {
-        status: parsed.data.status,
-        sourceSubmissionId: parsed.data.sourceSubmissionId || undefined,
-        reviewerNote: parsed.data.note || null,
-        forwardedAt: parsed.data.status === "FORWARDED" ? new Date() : undefined,
-      },
-      select: { id: true },
-    });
-    await tx.auditLog.create({ data: { actorId: admin.id, action: `ADMIN_PARTNER_SUBMISSION_${parsed.data.status}`, entityType: "PARTNER_SUBMISSION", entityId: row.id, details: { partnerCampaignId: submission.partnerCampaignId, sourceSubmissionIdRecorded: Boolean(parsed.data.sourceSubmissionId), noteProvided: Boolean(parsed.data.note) } } });
-  });
-  revalidatePath("/admin/partner-campaigns");
-  revalidatePath(`/partner-campaigns/${submission.partnerCampaignId}`);
 }
 
 export async function recordPartnerReceipt(formData: FormData) {
@@ -231,8 +213,8 @@ export async function recordPartnerReceipt(formData: FormData) {
     reference: formData.get("reference") ?? "",
   });
   if (!parsed.success) return;
-  const submission = await prisma.partnerSubmission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, partnerCampaignId: true, status: true, sourceReceiptMinor: true } });
-  if (!submission || submission.status !== "SOURCE_APPROVED" || submission.sourceReceiptMinor !== null) return;
+  const submission = await prisma.partnerSubmission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, userId: true, partnerCampaignId: true, status: true, sourceReceiptMinor: true, partnerCampaign: { select: { localTitle: true } } } });
+  if (!submission || !["SOURCE_APPROVED", "ADMIN_APPROVED"].includes(submission.status) || submission.sourceReceiptMinor !== null) return;
   const receivedMinor = decimalAmountToMinor(parsed.data.receivedAmount);
   if (!Number.isSafeInteger(receivedMinor) || receivedMinor === null || receivedMinor <= 0) return;
   const creatorShareBps = PARTNER_CREATOR_SHARE_BPS;
@@ -253,9 +235,13 @@ export async function recordPartnerReceipt(formData: FormData) {
       },
     });
     await tx.auditLog.create({ data: { actorId: admin.id, action: "ADMIN_PARTNER_RECEIPT_RECORDED", entityType: "PARTNER_SUBMISSION", entityId: submission.id, details: { receivedMinor, currency: parsed.data.currency, creatorPayoutMinor, creatorShareBps, referenceProvided: Boolean(parsed.data.reference) } } });
+    await tx.notification.create({ data: { userId: submission.userId, type: "PAYOUT", title: "Campaign funds cleared", body: `${moneyLabel(creatorPayoutMinor, parsed.data.currency)} is queued for your approved clip in “${submission.partnerCampaign.localTitle ?? "PACLIPS campaign"}”.` } });
   });
+  await syncPartnerSubmissionSnapshot(submission.id);
   revalidatePath("/admin/partner-campaigns");
   revalidatePath(`/partner-campaigns/${submission.partnerCampaignId}`);
+  revalidatePath(`/campaigns/${submission.partnerCampaignId}`);
+  revalidatePath("/dashboard");
 }
 
 export async function markPartnerPayoutPaid(formData: FormData) {
@@ -265,13 +251,25 @@ export async function markPartnerPayoutPaid(formData: FormData) {
     paymentReference: z.string().trim().min(3).max(160),
   }).safeParse({ submissionId: formData.get("submissionId"), paymentReference: formData.get("paymentReference") });
   if (!parsed.success) return;
-  const submission = await prisma.partnerSubmission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, partnerCampaignId: true, status: true, creatorPayoutMinor: true, creatorPayoutCurrency: true } });
+  const submission = await prisma.partnerSubmission.findUnique({ where: { id: parsed.data.submissionId }, select: { id: true, userId: true, partnerCampaignId: true, status: true, creatorPayoutMinor: true, creatorPayoutCurrency: true, partnerCampaign: { select: { localTitle: true } } } });
   if (!submission || submission.status !== "SOURCE_SETTLED" || !submission.creatorPayoutMinor || !submission.creatorPayoutCurrency) return;
 
   await prisma.$transaction(async (tx) => {
     await tx.partnerSubmission.update({ where: { id: submission.id }, data: { status: "PAID", paymentReference: parsed.data.paymentReference, paidAt: new Date() } });
     await tx.auditLog.create({ data: { actorId: admin.id, action: "ADMIN_PARTNER_CREATOR_PAYOUT_PAID", entityType: "PARTNER_SUBMISSION", entityId: submission.id, details: { amountMinor: submission.creatorPayoutMinor, currency: submission.creatorPayoutCurrency, paymentReferenceProvided: true } } });
+    await tx.notification.create({ data: { userId: submission.userId, type: "PAYOUT", title: "Campaign payout sent", body: `${moneyLabel(submission.creatorPayoutMinor, submission.creatorPayoutCurrency)} was marked paid for “${submission.partnerCampaign.localTitle ?? "PACLIPS campaign"}”.` } });
   });
+  await syncPartnerSubmissionSnapshot(submission.id);
   revalidatePath("/admin/partner-campaigns");
   revalidatePath(`/partner-campaigns/${submission.partnerCampaignId}`);
+  revalidatePath(`/campaigns/${submission.partnerCampaignId}`);
+  revalidatePath("/dashboard");
+}
+
+export async function retryPartnerSubmissionSheetSync(formData: FormData) {
+  await requireRole("ADMIN");
+  const submissionId = z.string().trim().min(1).max(64).safeParse(formData.get("submissionId"));
+  if (!submissionId.success) return;
+  await syncPartnerSubmissionSnapshot(submissionId.data);
+  revalidatePath("/admin/partner-campaigns");
 }

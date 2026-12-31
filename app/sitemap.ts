@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { absoluteUrl } from "@/lib/seo";
 import { isCampaignReadyForCreators } from "@/lib/campaign-economics";
 import { isLaunchModeEnabled } from "@/lib/launch-mode";
+import { isPartnerCampaignPublishable } from "@/server/partner-campaigns/policy";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const [campaigns, activeCreators] = await Promise.all([
+    const [campaigns, partnerCampaigns, activeCreators] = await Promise.all([
       prisma.campaign.findMany({
         where: {
           status: "ACTIVE",
@@ -38,6 +39,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         select: { slug: true, updatedAt: true, fundingConfirmedAt: true, termsReviewedAt: true, targetPrizePoolCents: true, budgetCents: true, fundedCents: true },
         orderBy: { updatedAt: "desc" },
         take: 5000,
+      }),
+      prisma.partnerCampaign.findMany({
+        where: { publishedAt: { not: null }, provider: "content_rewards", submissionMode: "PUBLIC_URL" },
+        select: { id: true, updatedAt: true, publishedAt: true, sourceStatus: true, sourceVisibility: true, sourceAccess: true, sourceBudgetState: true, sourceRemainingMinor: true, sourcePlatforms: true, creatorEligibility: true, reviewStatus: true, submissionMode: true, sourceCheckState: true, lastSourceCheckedAt: true, sourceTermsHash: true, approvedTermsHash: true, displayBrand: true, contentRecipientName: true, localTitle: true, localBrief: true, localRulesText: true, creatorOfferLabel: true, creatorOfferText: true },
+        orderBy: { updatedAt: "desc" },
+        take: 1000,
       }),
       prisma.user.findMany({
         where: {
@@ -65,7 +72,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     }));
 
-    return [...staticRoutes, ...campaignRoutes, ...creatorRoutes];
+    const partnerRoutes: MetadataRoute.Sitemap = partnerCampaigns.filter(isPartnerCampaignPublishable).map((campaign) => ({
+      url: absoluteUrl(`/campaigns/${campaign.id}`),
+      lastModified: campaign.updatedAt,
+      changeFrequency: "daily",
+      priority: 0.9,
+    }));
+
+    return [...staticRoutes, ...campaignRoutes, ...partnerRoutes, ...creatorRoutes];
   } catch {
     return staticRoutes;
   }

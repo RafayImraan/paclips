@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/authz";
 import { prisma } from "@/lib/prisma";
 import { campaignAcceptsSocialPlatform, isPartnerCampaignPublishable, isPublicSocialPostUrl, partnerPublicTermsHash, platformForPublicSocialPostUrl } from "@/server/partner-campaigns/policy";
+import { syncPartnerSubmissionSnapshot } from "@/server/partner-campaigns/google-sheet-sync";
 
 export async function submitPartnerPost(formData: FormData) {
   const user = await requireRole("CREATOR");
@@ -20,15 +21,21 @@ export async function submitPartnerPost(formData: FormData) {
   });
   if (!parsed.success || !isPublicSocialPostUrl(parsed.data.postUrl)) {
     const id = typeof formData.get("campaignId") === "string" ? encodeURIComponent(String(formData.get("campaignId"))) : "";
-    redirect(`/partner-campaigns/${id}?error=invalid`);
+    redirect(`/campaigns/${id}?error=invalid`);
   }
 
   const campaign = await prisma.partnerCampaign.findUnique({ where: { id: parsed.data.campaignId } });
   if (!campaign || !campaign.publishedAt || !isPartnerCampaignPublishable(campaign)) redirect("/campaigns");
-  if (campaign.submissionMode !== "PUBLIC_URL") redirect(`/partner-campaigns/${campaign.id}?error=mode`);
+  const membership = await prisma.partnerCampaignMember.findUnique({
+    where: { partnerCampaignId_userId: { partnerCampaignId: campaign.id, userId: user.id } },
+    select: { status: true },
+  });
+  if (!membership || !["JOINED", "ACTIVE"].includes(membership.status)) redirect(`/campaigns/${campaign.id}?error=join-first`);
+  if (campaign.submissionMode !== "PUBLIC_URL") redirect(`/campaigns/${campaign.id}?error=mode`);
   const platform = platformForPublicSocialPostUrl(parsed.data.postUrl);
-  if (!platform || !campaignAcceptsSocialPlatform(campaign.sourcePlatforms, platform)) redirect(`/partner-campaigns/${campaign.id}?error=platform`);
+  if (!platform || !campaignAcceptsSocialPlatform(campaign.sourcePlatforms, platform)) redirect(`/campaigns/${campaign.id}?error=platform`);
 
+  let submissionId: string;
   try {
     const submission = await prisma.partnerSubmission.create({
       data: {
@@ -41,6 +48,7 @@ export async function submitPartnerPost(formData: FormData) {
       },
       select: { id: true },
     });
+    submissionId = submission.id;
     await prisma.auditLog.create({
       data: {
         actorId: user.id,
@@ -51,10 +59,35 @@ export async function submitPartnerPost(formData: FormData) {
       },
     });
   } catch {
-    redirect(`/partner-campaigns/${campaign.id}?error=duplicate`);
+    redirect(`/campaigns/${campaign.id}?error=duplicate`);
   }
 
+  const sheetSynced = await syncPartnerSubmissionSnapshot(submissionId);
+
   revalidatePath(`/partner-campaigns/${campaign.id}`);
+  revalidatePath(`/campaigns/${campaign.id}`);
   revalidatePath("/admin/partner-campaigns");
-  redirect(`/partner-campaigns/${campaign.id}?submitted=1`);
+  revalidatePath("/dashboard");
+  redirect(`/campaigns/${campaign.id}?submitted=1&sheet=${sheetSynced ? "synced" : "pending"}`);
+}
+
+export async function joinPartnerCampaign(formData: FormData) {
+  const user = await requireRole("CREATOR");
+  const parsed = z.object({ campaignId: z.string().trim().min(1).max(64) }).safeParse({ campaignId: formData.get("campaignId") });
+  if (!parsed.success) redirect("/campaigns");
+  const campaign = await prisma.partnerCampaign.findUnique({ where: { id: parsed.data.campaignId } });
+  if (!campaign || !campaign.publishedAt || !isPartnerCampaignPublishable(campaign)) redirect("/campaigns");
+  await prisma.$transaction(async (tx) => {
+    await tx.partnerCampaignMember.upsert({
+      where: { partnerCampaignId_userId: { partnerCampaignId: campaign.id, userId: user.id } },
+      create: { partnerCampaignId: campaign.id, userId: user.id, status: "JOINED" },
+      update: { status: "JOINED", joinedAt: new Date() },
+    });
+    await tx.auditLog.create({
+      data: { actorId: user.id, action: "PARTNER_CAMPAIGN_JOINED", entityType: "PARTNER_CAMPAIGN", entityId: campaign.id },
+    });
+  });
+  revalidatePath("/campaigns");
+  revalidatePath("/dashboard");
+  redirect(`/campaigns/${campaign.id}?joined=1`);
 }

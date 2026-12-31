@@ -1,41 +1,35 @@
-# Manual partner campaign workflow
+# PACLIPS campaign operations
 
-## Operating model
+## One creator journey
 
-PACLIPS is an independent creator-campaign marketplace; it has no affiliation, partnership, or technical integration with Content Rewards. Brands submit native PACLIPS campaigns from `/brand/campaigns/new`; admins can create native campaigns from `/admin/campaigns/new`. Both enter the same terms-review and funding gates before they can go live. The optional external-brief desk is separate and only for manually listing third-party opportunities when the client has written permission. It does not sync with the source platform or imply affiliation; admins manually update or unlist a brief when its source changes.
+All public campaigns appear in `/campaigns` and use `/campaigns/[id-or-slug]` for the full brief. A creator joins on that page, submits the public post URL there, and sees the campaign and clip status in `/dashboard`. Older `/partner-campaigns/[id]` links redirect to the canonical campaign page.
 
-The campaign board shows only entries that pass the manual publish gate:
+For imported briefs, public copy uses PACLIPS-managed campaign language and never renders internal source labels or URLs. Public terms must still be accurate: PACLIPS handles creator submissions and payout coordination, while the authorized campaign reviewer makes the final clip decision. Do not publish a brief, assets, or adapted terms unless PACLIPS has permission to do so. The admin form records that permission before publication.
 
-- Source status is active, visibility is public, access is open.
-- The administrator has confirmed that the source is still current within 48 hours.
-- Source budget is marked funded with positive remaining funds.
-- Pakistani creators are explicitly marked eligible after terms review.
-- At least one supported platform is listed.
-- Submission is either a PACLIPS public-URL workflow (manual handoff) or an explicit source-platform link when the source requires direct submission.
-- A display brand, named content recipient, local brief/rules and exact creator offer are present and approved.
+Native brand campaigns continue to display the real brand name. Brand-submitted campaigns remain in admin review until the administrator approves their terms and funding.
 
-If a campaign requires an application or a draft-file upload, it must remain unpublished until that workflow is explicitly supported. The existing `/api/drafts/upload` path is unchanged.
+## Imported campaign publish gate
 
-## Campaign entry
+The admin enters the source page and organization details for internal use, source status/access, accepted platforms, total and remaining source pool, creator-facing title/brief/rules/offer, and approved creator resources. Publish requires:
 
-On `/admin/partner-campaigns`, an administrator enters the public Content Rewards URL, source name and rules, accepted platforms, source status/visibility/access, a manually checked budget status, approved resource links, Pakistan creator eligibility, the PACLIPS-facing brief and reward terms, and the organization that will receive the submitted post URL. Publishing requires a recent manual source check. Source text is treated as content and rendered as plain text, not as HTML or agent instructions.
+- active, public, open campaign status;
+- positive, manually checked remaining funds, with a source check no older than 48 hours;
+- explicit Pakistan creator eligibility and at least one supported platform;
+- complete creator-facing terms and a public-URL submission workflow;
+- administrator confirmation that publication, adapted terms, listed assets, and submission routing are authorized.
 
-The separate creator-facing reward is entered by the administrator. The public site does not display the client's internal 50% margin; it must display an accurate offer and identify the content recipient for PACLIPS URL campaigns. A source-direct campaign instead shows only its source-listed rate and points creators to the official source terms. The local 50% settlement ledger applies only to PACLIPS URL submissions where the client manually records actual cleared receipts.
+The creator pool shown publicly is 75% of the checked source pool. The ledger assigns creators 75% of each cleared clip receipt; PACLIPS retains the remaining 25% before transfer and FX costs. The configured payout request range is PKR 1,000–80,000, and approved transfer requests are handled in the weekly Friday (PKT) payout run.
 
-## Submissions and forwarding
+## Submission and final review
 
-For PACLIPS URL campaigns, creators submit a public HTTPS post URL through PACLIPS and consent to sharing that URL and related submission details with the named recipient. PACLIPS stores the URL and consent record; it does not upload or proxy video files. The client manually reviews and forwards it only when the source campaign permits that route, then records the source reference/status on the admin page.
+The creator submits a public social post URL on the campaign page and confirms it may be shared with the authorized reviewer. PACLIPS records the URL, creator name/email, platform, campaign, timestamp, consent, and review status in the database and Google Sheet. Video files are not uploaded by this workflow.
 
-Some source briefs require creators to join and submit directly on Content Rewards. Those campaigns use a source-direct link instead: PACLIPS does not collect the post URL or include that brief in the local settlement ledger. The admin must not switch such a campaign to PACLIPS URL collection unless the source authorizes the change. Neither route uses an API key or automatic submission call.
+The sheet reviewer uses `RECEIVED → FORWARDED → SOURCE_APPROVED / SOURCE_REJECTED` (or `ON_HOLD`). Approval or rejection in the sheet is final for the creator; PACLIPS does not run a second content approval. The webhook writes the status to the database, creates a dashboard notification, and updates the matching sheet row. After approval, finance records cleared funds, the 75% creator share, and the manual creator transfer reference. Those are payment records, not another clip decision.
 
-## Manual settlement tracking
+## Google Sheets setup
 
-For a PACLIPS URL submission, after the client has actually received a cleared amount attributed to that post, an administrator can record the amount and currency. The system records a 50% creator share in the same currency, rounded down to the smallest unit, and lets the administrator mark the manual cashout paid with a reference. This is bookkeeping only: it does not receive money from Content Rewards or transfer money to a creator. Source-direct campaigns do not use this local ledger; their payment terms remain on the source platform.
+Follow [GOOGLE_SHEETS_REVIEW.md](./GOOGLE_SHEETS_REVIEW.md). Configure `GOOGLE_SHEET_ID`, `GOOGLE_SHEET_NAME`, `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`, and `GOOGLE_SHEETS_REVIEW_SECRET` in the deployment environment. Do not place secrets in sheet cells or commit them. The service account needs Editor access to the review sheet.
 
-## Samsung Galaxy Foldable listing
+## Studio and Ask PACLIPS
 
-The migration seeds the requested campaign as an approved, source-direct listing. A manual check of the official Content Rewards page on December 25, 2026 at 09:34 UTC showed “Accepting clips,” $853.30 remaining, a $2-per-1,000-views rate, a $2 minimum payout, a $500 per-clip cap, and 415 earning creators. The page did not display a revised end date; the supplied PDF lists December 2–23, while the client expects an extension. PACLIPS does not publish a replacement deadline and sends creators to the official page to check current availability. The earlier PDF snapshot’s $1,512.95/410-creator figures and 6.7 million views remain attributed to ClippedIn, not PACLIPS. The asset URLs are retained for admin review but hidden from the public source-direct page; creators get assets after joining on Content Rewards. The route does not collect post URLs on PACLIPS or use the local 50% settlement ledger. The manual-source-check gate expires after 48 hours, so the campaign will be hidden until an administrator checks it again if the migration is applied later.
-
-## Schema and deployment
-
-The additive Prisma migration `prisma/migrations/20261223090000_partner_campaign_manual_workflow/migration.sql` was applied on December 25, 2026 to the PACLIPS Supabase project `party` as `paclips_partner_campaign_manual_workflow`. The Prisma migration-history row and seeded approved campaign were verified. The Next.js code remains in the local review copy; the port 3001 preview currently returns 503 from `/api/health` because its runtime database connection is not configured to the `party` project. No app-hosting deployment was performed. No Content Rewards API call or webhook registration was performed.
+PACLIPS Studio is marked Coming Soon; there is no live installer, subscription, or checkout. Ask PACLIPS answers from the curated knowledge base and directs account-specific questions to human support.

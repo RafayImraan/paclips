@@ -27,6 +27,7 @@ const sourceTerms = {
   sourcePlatforms: [{ platform: "tiktok" }],
   sourceResources: [{ name: "Approved footage", url: "https://assets.example/video.mp4" }],
   sourceBudgetState: "funded",
+  sourceTotalMinor: 10_000,
   sourceRemainingMinor: 10_000,
 };
 
@@ -51,11 +52,11 @@ describe("manual Content Rewards campaign workflow", () => {
     expect(manualPartnerResources("Bad | http://assets.example/clip.mp4", "campaign-123")).toBeNull();
   });
 
-  it("records receipt amounts and calculates the agreed 50% creator share in minor units", () => {
+  it("records receipt amounts and calculates the agreed 75% creator share in minor units", () => {
     expect(decimalAmountToMinor("12.34")).toBe(1234);
     expect(decimalAmountToMinor("not-money")).toBeNull();
-    expect(PARTNER_CREATOR_SHARE_BPS).toBe(5000);
-    expect(calculatePartnerCreatorShare(1235)).toBe(617);
+    expect(PARTNER_CREATOR_SHARE_BPS).toBe(7500);
+    expect(calculatePartnerCreatorShare(1235)).toBe(926);
   });
 
   it("invalidates source review when a manually copied material term changes", () => {

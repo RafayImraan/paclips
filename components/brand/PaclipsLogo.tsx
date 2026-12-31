@@ -6,37 +6,39 @@ export function PaclipsLogo({
   className?: string;
 }) {
   const ink = variant === "dark" ? "#FFFFFF" : "#09132B";
-  const accent = "#174BFF";
-  const gold = "#FFD000";
+  const accent = "#1546FF";
+  const gold = "#F7C600";
 
   return (
     <span className={`paclips-wordmark ${className}`} aria-label="PACLIPS">
       <svg
-        width="124"
-        height="30"
-        viewBox="0 0 124 30"
+        width="142"
+        height="36"
+        viewBox="0 0 142 36"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
         aria-hidden="true"
       >
-        {/* Architectural broadcast play-frame mark */}
-        <rect x="0.75" y="2.75" width="24.5" height="24.5" rx="7" fill={accent} />
+        {/* Layered play tile: a short-form frame with a clear forward motion cue. */}
+        <rect x="3.5" y="4" width="27" height="27" rx="8.5" fill="#092EC7" opacity=".34" />
+        <rect x="1" y="1.5" width="27" height="27" rx="8.5" fill={accent} />
+        <path d="M3.8 8.5C3.8 5.9 5.9 3.8 8.5 3.8h12" stroke="#8FB0FF" strokeWidth="1.5" strokeLinecap="round" opacity=".7" />
         <path
-          d="M10.4 9.5C10.4 8.78 11.18 8.34 11.8 8.71L18.45 12.71C19.05 13.07 19.05 13.93 18.45 14.29L11.8 18.29C11.18 18.66 10.4 18.22 10.4 17.5V9.5Z"
+          d="M10.6 8.5c0-.9.98-1.45 1.75-.98l7.4 4.48a1.15 1.15 0 0 1 0 1.98l-7.4 4.48c-.77.47-1.75-.08-1.75-.98V8.5Z"
           fill={gold}
           className="paclips-mark-play"
         />
-        <rect x="6.5" y="21.4" width="13" height="2.1" rx="1.05" fill="#FFFFFF" fillOpacity="0.45" />
-        {/* Clean geometric wordmark */}
+        <rect x="8" y="23" width="13" height="2" rx="1" fill="#FFFFFF" fillOpacity="0.58" />
+        {/* Compact wordmark tuned for nav and campaign surfaces. */}
         <text
-          x="33"
-          y="21.5"
+          x="37"
+          y="25"
           fill={ink}
           fontFamily="var(--font-red-hat-display), system-ui, sans-serif"
           fontWeight="900"
-          fontSize="19.5"
-          letterSpacing="-0.045em"
+          fontSize="22"
+          letterSpacing="-0.055em"
         >
           pa
           <tspan fill={accent}>clips</tspan>

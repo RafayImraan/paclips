@@ -94,7 +94,7 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
     bullets: [
       "Formula: (Your approved eligible views ÷ Total qualified views across all creators) × Campaign Prize Pool.",
       "Only approved views count toward the qualification threshold shown on that campaign's brief.",
-      "No fixed percentage is promised upfront—your exact share locks after campaign close and final view verification.",
+      "Each campaign shows its own creator rate, caps, threshold, and settlement terms. Never apply one brief's offer to another.",
     ],
     metrics: [
       { label: "Threshold", value: "Per campaign" },
@@ -118,10 +118,11 @@ export const ASSISTANT_KB: readonly AssistantEntry[] = [
       "bank transfer", "payoneer", "when paid", "kab milenge", "settlement", "minimum payout",
     ],
     summary:
-      "Payouts settle after a campaign closes, its prize pool is confirmed funded, and final QA & view audits finish. You manage payout destinations securely inside your Creator Dashboard.",
+      "A clip approval is not payment confirmation. Creator payouts become payable after the corresponding campaign funds clear and the brief's view, cap, and settlement checks finish. Track approval and payment separately in your Creator Dashboard.",
     bullets: [
       "Supported payout options inside your workspace include Bank Transfer, JazzCash, EasyPaisa, and Payoneer.",
       "Saved payout details are encrypted with AES-256-GCM; transfers are manually verified and recorded by the PACLIPS finance team.",
+      "Approved transfer requests are handled in the weekly Friday (PKT) payout run; payment-provider delivery may take additional time.",
       "There is no guaranteed payout range across all campaigns. Each brief lists its own funded pool and eligibility rules; your final share depends on approved views, campaign closeout, and confirmed funding."
     ],
     metrics: [

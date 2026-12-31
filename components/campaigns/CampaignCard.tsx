@@ -104,14 +104,7 @@ export function CampaignCard({ campaign }: { campaign: CampaignCardData }) {
 
       <div className="ed-card-content">
         <div className="ed-card-eyebrow">
-          <span className="ed-card-brand">
-            {campaign.brand.name}
-            {campaign.brand.verified && (
-              <span className="ed-verified-dot" aria-label="Verified brand">
-                <Check size={9} strokeWidth={3} />
-              </span>
-            )}
-          </span>
+          <span className="ed-card-brand">PACLIPS</span>
           <span>{campaign.category}</span>
         </div>
 

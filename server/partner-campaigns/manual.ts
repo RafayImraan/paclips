@@ -1,4 +1,6 @@
-export const PARTNER_CREATOR_SHARE_BPS = 5_000;
+// Imported-campaign creator share: 75% of each cleared source settlement.
+// PACLIPS retains the remaining 25% before payment and FX costs.
+export const PARTNER_CREATOR_SHARE_BPS = 7_500;
 
 const PLATFORM_ALIASES: Record<string, string> = {
   tt: "tiktok",

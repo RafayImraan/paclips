@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { archivePayoutMethod, requestCreatorPayout, savePayoutMethod, setDefaultPayoutMethod, type PayoutActionState } from "@/app/dashboard/payout-actions";
 import { formatPkr } from "@/lib/money";
+import { siteConfig } from "@/content/site.config";
 
 const empty: PayoutActionState = { ok: false, message: "" };
 
@@ -48,7 +49,7 @@ export function PayoutManagement({ methods, payouts, wallet, availableCents, min
       <section className="creator-panel">
         <span className="section-kicker">REQUEST A TRANSFER</span>
         <h3>{formatPkr(availableCents)} available</h3>
-        <p>Available is credited net earnings after any campaign creator fee and reserved payout requests. Payout range: {formatPkr(minimumCents)}–{formatPkr(maximumCents)}. Transfers are sent manually.</p>
+        <p>Available is credited net earnings after any campaign creator fee and reserved payout requests. Payout range: {formatPkr(minimumCents)}–{formatPkr(maximumCents)}. Approved requests enter the weekly {siteConfig.payoutProcessingCycle} transfer run; the payout provider may take additional time.</p>
         <div className="creator-wallet-phases"><span>Available <b>{formatPkr(wallet.availableCents)}</b></span><span>Reserved <b>{formatPkr(wallet.reservedCents)}</b></span><span>Paid <b>{formatPkr(wallet.paidCents)}</b></span></div>
         <form action={request} className="creator-submit-form">
           <label>Payout method<select name="methodId" required value={methodId} onChange={(event) => setMethodId(event.target.value)}><option value="" disabled>Choose a saved method</option>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}{method.isDefault ? " · Default" : ""}</option>)}</select></label>

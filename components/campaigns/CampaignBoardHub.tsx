@@ -6,6 +6,7 @@ import { ArrowUpRight, Check, LayoutGrid, List, SlidersHorizontal } from "lucide
 import { CampaignCard, type CampaignCardData } from "@/components/campaigns/CampaignCard";
 import { campaignPoolCents } from "@/lib/campaign-economics";
 import { formatPkr } from "@/lib/money";
+import { PartnerCampaignCard, type PartnerCampaignListing } from "@/components/campaigns/PartnerCampaignBoard";
 
 type ViewMode = "grid" | "list";
 
@@ -17,6 +18,7 @@ function shortPlatform(platform: string) {
 
 export function CampaignBoardHub({
   campaigns,
+  partnerCampaigns = [],
   totalPaclips,
   currentPage,
   pageCount,
@@ -27,6 +29,7 @@ export function CampaignBoardHub({
   emptySlot,
 }: {
   campaigns: CampaignCardData[];
+  partnerCampaigns?: PartnerCampaignListing[];
   totalPaclips: number;
   currentPage: number;
   pageCount: number;
@@ -72,7 +75,7 @@ export function CampaignBoardHub({
         </details>
       )}
 
-      {campaigns.length > 0 ? (
+      {campaigns.length > 0 || partnerCampaigns.length > 0 ? (
         <>
           <div className="ed-hub-meta">
             <span>
@@ -86,6 +89,7 @@ export function CampaignBoardHub({
           {view === "grid" ? (
             <div className="ed-campaign-grid">
               {campaigns.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} />)}
+              {partnerCampaigns.map((campaign) => <PartnerCampaignCard key={`partner-${campaign.id}`} campaign={campaign} />)}
             </div>
           ) : (
             <div className="ed-compact-list" role="table" aria-label="Compact PACLIPS campaign list">
@@ -114,6 +118,7 @@ export function CampaignBoardHub({
                   </div>
                 );
               })}
+              {partnerCampaigns.map((campaign) => <div className="ed-compact-row" role="row" key={`partner-${campaign.id}`}><div className="ed-compact-main"><Link href={`/campaigns/${campaign.id}`} className="ed-compact-title">{campaign.localTitle}</Link><span className="ed-compact-sub">PACLIPS · Pakistan creators</span></div><span className="ed-partner-tag">CLIPPING</span><strong className="mono">{campaign.poolTotal}</strong><span className="mono" style={{ fontSize: 12.5, color: "var(--ink-2)" }}>{campaign.creatorOfferLabel}</span><span className="mono" style={{ fontSize: 12, color: "var(--ink-muted)" }}>{campaign.platforms.join(" · ")}</span><Link href={`/campaigns/${campaign.id}`} className="ed-text-link">Open <ArrowUpRight size={13} aria-hidden="true" /></Link></div>)}
             </div>
           )}
           {paginationSlot}

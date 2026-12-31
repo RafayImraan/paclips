@@ -1,6 +1,7 @@
 import type { PartnerCampaign } from "@/generated/prisma/client";
+import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
-import { markPartnerPayoutPaid, recordPartnerReceipt, saveManualPartnerCampaign, updatePartnerSubmissionStatus } from "./actions";
+import { markPartnerPayoutPaid, recordPartnerReceipt, retryPartnerSubmissionSheetSync, saveManualPartnerCampaign } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ function ManualCampaignFields({ campaign }: { campaign?: PartnerCampaign }) {
   return (
     <>
       {campaign ? <input type="hidden" name="partnerCampaignId" value={campaign.id} /> : null}
-      <label>Content Rewards campaign URL<input name="sourceUrl" type="url" defaultValue={campaign?.sourceUrl ?? ""} placeholder="https://contentrewards.com/c/campaigns/..." required /></label>
+      <label>Campaign page URL<input name="sourceUrl" type="url" defaultValue={campaign?.sourceUrl ?? ""} placeholder="https://.../c/campaigns/..." required /></label>
       <div className="admin-form-grid">
         <label>Campaign ID (from URL; optional)<input name="sourceCampaignId" defaultValue={campaign?.sourceCampaignId ?? ""} /></label>
         <label>Source organization label (optional)<input name="sourceOrganizationId" defaultValue={campaign?.sourceOrganizationId === "manual-content-rewards" ? "" : campaign?.sourceOrganizationId ?? ""} placeholder="Internal label" /></label>
@@ -60,26 +61,28 @@ function ManualCampaignFields({ campaign }: { campaign?: PartnerCampaign }) {
       </div>
       <label>Accepted platforms (comma-separated)<input name="sourcePlatforms" defaultValue={platformsCsv(campaign?.sourcePlatforms)} placeholder="tiktok, instagram, youtube" required /></label>
       <label>Approved resources (one per line: label | HTTPS URL)<textarea name="sourceResourcesText" defaultValue={resourcesText(campaign?.sourceResources)} maxLength={10000} rows={3} /></label>
-      <label>Submission route<select name="submissionMode" defaultValue={campaign?.submissionMode ?? "PUBLIC_URL"}><option value="PUBLIC_URL">Creator submits URL to PACLIPS for manual handoff</option><option value="CONTENT_REWARDS_DIRECT">Creator joins and submits on Content Rewards</option></select></label>
+      <input type="hidden" name="submissionMode" value="PUBLIC_URL" />
       <div className="admin-form-grid">
         <label>Source budget state<select name="sourceBudgetState" defaultValue={campaign?.sourceBudgetState ?? "unknown"}><option value="funded">Funded</option><option value="unfunded">Unfunded</option><option value="unknown">Unknown</option></select></label>
+        <label>Original campaign pool<input name="sourceTotalAmount" type="number" min="0" step="0.01" defaultValue={(() => { const budget = campaign?.sourceBudget && typeof campaign.sourceBudget === "object" ? (campaign.sourceBudget as { budget?: { value?: unknown } }).budget : null; return typeof budget?.value === "number" ? (budget.value / 100).toFixed(2) : ""; })()} placeholder="Enter checked total" /></label>
         <label>Remaining source amount<input name="sourceRemainingAmount" type="number" min="0" step="0.01" defaultValue={campaign?.sourceRemainingMinor != null ? (campaign.sourceRemainingMinor / 100).toFixed(2) : ""} placeholder="Enter checked balance" /></label>
         <label>Source currency<input name="sourceCurrency" defaultValue={sourceCurrency(campaign?.sourceBudget)} maxLength={3} pattern="[A-Za-z]{3}" required /></label>
       </div>
       <div className="admin-form-grid">
-        <label>Display brand / client name<input name="displayBrand" defaultValue={campaign?.displayBrand ?? ""} maxLength={100} required /></label>
-        <label>Content recipient<input name="contentRecipientName" defaultValue={campaign?.contentRecipientName ?? ""} maxLength={150} required /></label>
+        <label>Internal source label<input name="displayBrand" defaultValue={campaign?.displayBrand ?? ""} maxLength={100} required /></label>
+        <label>Internal campaign contact<input name="contentRecipientName" defaultValue={campaign?.contentRecipientName ?? ""} maxLength={150} required /></label>
       </div>
       <label>Local campaign title<input name="localTitle" defaultValue={campaign?.localTitle ?? campaign?.sourceName ?? ""} maxLength={180} required /></label>
       <label>Creator-facing brief<textarea name="localBrief" defaultValue={campaign?.localBrief ?? ""} maxLength={3000} rows={4} required /></label>
-      <label>Creator rules and clip-use/forwarding terms<textarea name="localRulesText" defaultValue={campaign?.localRulesText ?? ""} maxLength={6000} rows={5} required /></label>
+      <label>Creator rules and clip-use terms<textarea name="localRulesText" defaultValue={campaign?.localRulesText ?? ""} maxLength={6000} rows={5} required /></label>
       <div className="admin-form-grid">
         <label>Pakistan creator eligibility<select name="creatorEligibility" defaultValue={campaign?.creatorEligibility ?? "REVIEW_REQUIRED"}><option value="REVIEW_REQUIRED">Needs review</option><option value="PK_ALLOWED">Pakistan creators allowed</option><option value="PK_EXCLUDED">Pakistan creators excluded</option></select></label>
         <label>Creator reward label<input name="creatorOfferLabel" defaultValue={campaign?.creatorOfferLabel ?? ""} maxLength={100} placeholder="Exact creator-facing reward" required /></label>
       </div>
       <label>Full creator payout terms<textarea name="creatorOfferText" defaultValue={campaign?.creatorOfferText ?? ""} maxLength={3000} rows={4} placeholder="Currency, basis, caps, minimums, deductions and settlement timing." required /></label>
-      <label>Manual source check note<input name="sourceCheckNote" defaultValue={campaign?.sourceCheckNote ?? ""} maxLength={500} placeholder="When/what did you verify on Content Rewards?" /></label>
+      <label>Manual source check note<input name="sourceCheckNote" defaultValue={campaign?.sourceCheckNote ?? ""} maxLength={500} placeholder="When and what did you verify on the campaign page?" /></label>
       <label className="admin-check-row"><input type="checkbox" name="sourceCheckConfirmed" value="yes" defaultChecked={campaign?.sourceCheckState === "MANUALLY_CHECKED"} /> I checked the source campaign status and terms manually.</label>
+      <label className="admin-check-row"><input type="checkbox" name="publicationRightsConfirmed" value="yes" /> I have permission to publish this adapted brief, use the listed assets, and route creator submissions for review.</label>
       <div className="admin-form-grid">
         <button className="button button-secondary button-small" name="decision" value="SAVE">Save for review</button>
         <button className="button button-small" name="decision" value="PUBLISH">Approve &amp; publish</button>
@@ -122,9 +125,9 @@ export default async function AdminPartnerCampaignsPage({ searchParams }: { sear
   return (
     <main className="admin-page section-shell">
       <header className="admin-heading">
-        <span className="section-kicker">MANUAL PARTNER CAMPAIGN DESK</span>
-        <h1>Authorized briefs,<br /><span className="blue-text">for local creators.</span></h1>
-        <p>PACLIPS is an independent creator marketplace. This optional admin desk manually enters authorized external briefs; it has no source-platform integration or affiliation. Verify the source terms before publishing and update or unlist a brief when its source changes.</p>
+        <span className="section-kicker">PACLIPS CAMPAIGN DESK</span>
+        <h1>Our briefs,<br /><span className="blue-text">managed end to end.</span></h1>
+        <p>PACLIPS manages the creator brief, submission records, and payout coordination. The authorized campaign reviewer’s sheet decision is the final campaign approval shown to the creator.</p>
       </header>
       {notice && <div className="admin-notice" role={notice === "saved" ? "status" : "alert"}>{noticeMessages[notice] ?? "Check the campaign fields and source requirements."}</div>}
 
@@ -141,7 +144,7 @@ export default async function AdminPartnerCampaignsPage({ searchParams }: { sear
           </section>
 
           <section style={{ marginTop: 28 }}>
-            <header className="admin-heading"><span className="section-kicker">ADD CAMPAIGN</span><h2>Enter the authorized brief.</h2><p>Only enter campaigns the client is authorized to display. Verify that Pakistani creators are allowed and fill the actual creator offer before publishing.</p></header>
+            <header className="admin-heading"><span className="section-kicker">ADD CAMPAIGN</span><h2>Enter a PACLIPS brief.</h2><p>Use a creator-facing campaign title, brief, rules, and offer. Keep source and client names in the internal fields; they are not shown on the public campaign page.</p></header>
             <form action={saveManualPartnerCampaign} className="admin-review-card manual-partner-campaign-form"><ManualCampaignFields /></form>
           </section>
 
@@ -155,7 +158,7 @@ export default async function AdminPartnerCampaignsPage({ searchParams }: { sear
                       <span className={`brand-campaign-status campaign-${campaign.reviewStatus.toLowerCase()}`}>{campaign.reviewStatus.replaceAll("_", " ")}</span>
                       <span className={`brand-campaign-status campaign-${campaign.creatorEligibility.toLowerCase()}`} style={{ marginLeft: 6 }}>{campaign.creatorEligibility.replaceAll("_", " ")}</span>
                       <h3>{campaign.localTitle || campaign.sourceName}</h3>
-                      <p>{campaign.displayBrand ?? "No display brand"} · source status {campaign.sourceStatus} · access {campaign.sourceAccess} · source check {campaign.sourceCheckState.replaceAll("_", " ")}</p>
+                      <p>Internal source: {campaign.displayBrand ?? "Not set"} · status {campaign.sourceStatus} · access {campaign.sourceAccess} · check {campaign.sourceCheckState.replaceAll("_", " ")}</p>
                       <small>Source budget state: {campaign.sourceBudgetState ?? "unknown"} · remaining: {sourceRemainingLabel(campaign.sourceBudget)}</small>
                       <small>Last manually checked: {campaign.lastSourceCheckedAt?.toLocaleString() ?? "Never"} · submission: {campaign.submissionMode}</small>
                       {campaign.sourceCheckNote && <small>Check note: {campaign.sourceCheckNote}</small>}
@@ -166,11 +169,11 @@ export default async function AdminPartnerCampaignsPage({ searchParams }: { sear
                   </article>
                 ))}
               </div>
-            ) : <div className="admin-empty"><h2>No campaigns entered yet.</h2><p>Add an authorized Content Rewards campaign above. It will stay off the public board until reviewed and published.</p></div>}
+            ) : <div className="admin-empty"><h2>No campaigns entered yet.</h2><p>Add an authorized campaign above. It will stay off the public board until reviewed and published.</p></div>}
           </section>
 
           <section style={{ marginTop: 36 }}>
-            <header className="admin-heading"><span className="section-kicker">PACLIPS URL SUBMISSIONS &amp; CASHOUT TRACKING</span><h2>Forward and settle manually.</h2><p>For PACLIPS URL campaigns, the client manually forwards creator links when the source permits it. Campaigns set to Content Rewards direct submission send creators to the source platform and do not enter this queue. Record any actual client settlement and cashout here; no transfer is performed.</p></header>
+            <header className="admin-heading"><span className="section-kicker">CLIP SUBMISSIONS</span><h2>Review in Google Sheets.</h2><p>Change the Review Status cell in the PACLIPS sheet to forward, approve, reject, or hold a clip. Decisions sync back to PACLIPS. Receipt and cashout bookkeeping stays below.</p>{env.GOOGLE_SHEET_ID && <a className="button button-secondary button-small" href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(env.GOOGLE_SHEET_ID)}/edit`} target="_blank" rel="noopener noreferrer">Open review sheet ↗</a>}</header>
             {submissions.length ? (
               <div className="admin-card-list">
                 {submissions.map((submission) => (
@@ -180,28 +183,21 @@ export default async function AdminPartnerCampaignsPage({ searchParams }: { sear
                       <h3>{submission.partnerCampaign.localTitle ?? "Partner campaign"}</h3>
                       <p>{submission.user.name || submission.user.email || "Creator"} · {new Date(submission.createdAt).toLocaleString()}</p>
                       <a className="text-link" href={submission.url} target="_blank" rel="noopener noreferrer">Open public post ↗</a>
-                      {submission.sourceSubmissionId && <small>Content Rewards reference: {submission.sourceSubmissionId}</small>}
-                      {submission.sourceReceiptMinor != null && <small>Client-received amount: {moneyLabel(submission.sourceReceiptMinor, submission.sourceReceiptCurrency)} · creator share (50%): {moneyLabel(submission.creatorPayoutMinor, submission.creatorPayoutCurrency)}</small>}
+                      <small>Google Sheets: {submission.googleSheetSyncedAt ? `synced ${submission.googleSheetSyncedAt.toLocaleString()}` : submission.googleSheetSyncError ? `sync pending · ${submission.googleSheetSyncError}` : "not yet synced"}</small>
+                      {!submission.googleSheetSyncedAt && <form action={retryPartnerSubmissionSheetSync}><input type="hidden" name="submissionId" value={submission.id} /><button className="button button-secondary button-small">Retry sheet sync</button></form>}
+                      {submission.sourceSubmissionId && <small>Campaign reference: {submission.sourceSubmissionId}</small>}
+                      {submission.sourceReceiptMinor != null && <small>Campaign-received amount: {moneyLabel(submission.sourceReceiptMinor, submission.sourceReceiptCurrency)} · creator share (75%): {moneyLabel(submission.creatorPayoutMinor, submission.creatorPayoutCurrency)}</small>}
                       {submission.paymentReference && <small>Cashout reference: {submission.paymentReference} · paid {submission.paidAt?.toLocaleString() ?? ""}</small>}
                       {submission.reviewerNote && <small>Admin note: {submission.reviewerNote}</small>}
                     </div>
                     <div>
-                      {!["PAID", "SOURCE_REJECTED", "SOURCE_SETTLED"].includes(submission.status) && (
-                        <form action={updatePartnerSubmissionStatus} className="manual-partner-submission-form">
-                          <input type="hidden" name="submissionId" value={submission.id} />
-                          <label>Status<select name="status" defaultValue={submission.status}><option value="RECEIVED">Received</option><option value="FORWARDED">Manually forwarded</option><option value="SOURCE_APPROVED">Source approved</option><option value="SOURCE_REJECTED">Source rejected</option><option value="ON_HOLD">On hold</option></select></label>
-                          <label>Content Rewards submission ID (if available)<input name="sourceSubmissionId" defaultValue={submission.sourceSubmissionId ?? ""} maxLength={160} /></label>
-                          <label>Admin note<input name="note" defaultValue={submission.reviewerNote ?? ""} maxLength={1000} /></label>
-                          <button className="button button-secondary button-small">Save status</button>
-                        </form>
-                      )}
-                      {submission.status === "SOURCE_APPROVED" && submission.sourceReceiptMinor === null && (
+                      {["SOURCE_APPROVED", "ADMIN_APPROVED"].includes(submission.status) && submission.sourceReceiptMinor === null && (
                         <form action={recordPartnerReceipt} className="manual-partner-submission-form">
                           <input type="hidden" name="submissionId" value={submission.id} />
                           <label>Amount actually received by client for this post<input name="receivedAmount" type="number" min="0.01" step="0.01" required /></label>
                           <label>Currency<select name="currency"><option value="USD">USD</option><option value="PKR">PKR</option></select></label>
                           <label>Receipt reference<input name="reference" maxLength={160} /></label>
-                          <small>The amount is entered manually after settlement; the local ledger calculates a 50% creator share. No Content Rewards money transfer is performed by PACLIPS.</small>
+                          <small>After funds clear, enter the amount actually received for this clip. The ledger calculates a 75% creator share; payout transfer is recorded separately.</small>
                           <button className="button button-small">Record receipt &amp; creator share</button>
                         </form>
                       )}
@@ -226,10 +222,11 @@ export default async function AdminPartnerCampaignsPage({ searchParams }: { sear
 
 const noticeMessages: Record<string, string> = {
   invalid: "Check the required fields and values.",
-  "source-url": "Use an official HTTPS Content Rewards campaign URL, and include or auto-read its campaign ID.",
+  "source-url": "Use a valid HTTPS campaign page URL, and include its campaign ID.",
   "source-data": "Check the platform list and resource URLs.",
-  budget: "A funded campaign needs a positive manually checked remaining amount.",
-  "check-source": "Check the campaign in Content Rewards and confirm that source check before publishing.",
+  budget: "A funded campaign needs positive checked total and remaining amounts, with remaining no greater than total.",
+  "check-source": "Check the campaign page and confirm its current status before publishing.",
+  rights: "Confirm that PACLIPS has permission to publish the adapted brief and route submissions before publishing.",
   "review-gates": "This campaign does not pass the publish gates: active/public/open source, funded balance, fresh manual check, PK creator eligibility, and complete source-direct or PACLIPS-URL terms.",
   duplicate: "That source campaign ID is already in PACLIPS. Update its existing entry.",
   missing: "The campaign could not be found.",

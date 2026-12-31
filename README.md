@@ -1,6 +1,6 @@
 # PACLIPS (Website)
 
-Production-ready Next.js app (App Router) for paid creator campaigns.
+Next.js App Router platform for paid creator campaigns. Production release still requires the owner inputs and deployment checks in `OWNER_INPUTS.md` and `docs/DEPLOYMENT.md`.
 
 ## Requirements
 - Node.js 22 LTS, npm

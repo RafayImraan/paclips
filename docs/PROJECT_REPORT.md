@@ -142,7 +142,7 @@ Typical state lifecycles are:
 - **Tests:** Vitest, Playwright, ESLint, TypeScript, and a guarded QA database runner.
 - **Deployment guidance:** standard Node hosting or Ubuntu VPS with PM2/Caddy and PostgreSQL. The project deliberately does not use Docker or Vercel.
 
-The current brand is **PACLIPS**. The logo is `public/images/pa-clips-logo.jpeg`. The imported source brief still uses the original “Party” name in places; subsequent project decisions and app configuration identify the shipped product as PACLIPS.
+The current brand is **PACLIPS**. The active wordmark is `components/brand/PaclipsLogo.tsx`, with the matching app icon at `app/icon.svg`. The imported source brief still uses its internal source label; public campaign copy is PACLIPS-managed and must only be published with the recorded reuse permission.
 
 ## Implemented product areas
 

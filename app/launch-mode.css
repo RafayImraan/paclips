@@ -265,42 +265,6 @@
   height: auto;
 }
 
-.launch-lockup-icon,
-.launch-lockup-word,
-.launch-lockup-caption {
-  display: none;
-}
-
-.launch-lockup-icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  grid-row: 1 / span 2;
-  place-items: center;
-  border: 1px solid rgba(255,255,255,.34);
-  border-radius: 13px;
-  background: linear-gradient(145deg, #4b86ff, #1754d4 70%, #113c9c);
-  box-shadow: 0 5px 14px rgba(19, 69, 184, .5), inset 0 1px 0 rgba(255,255,255,.48);
-  color: #ffd355;
-  font: 700 17px/1 Arial, sans-serif;
-  text-shadow: 0 1px 1px rgba(0,0,0,.26);
-}
-
-.launch-lockup-word {
-  align-self: end;
-  color: #f7f8fc;
-  font: 800 25px/.9 var(--font-red-hat-display), sans-serif;
-  letter-spacing: -.065em;
-}
-
-.launch-lockup-caption {
-  align-self: start;
-  margin-top: 3px;
-  color: rgba(255, 222, 156, .8);
-  font: 600 7px/1 var(--font-jetbrains-mono), monospace;
-  letter-spacing: .23em;
-}
-
 .launch-lock-mark {
   display: inline-flex;
   align-items: center;
@@ -637,7 +601,6 @@
 @media (max-height: 720px) and (min-width: 681px) {
   .launch-lock-panel { padding-top: 4px; }
   .launch-lockup { min-height: 50px; }
-  .launch-lockup-icon { width: 34px; height: 34px; }
   .launch-lock-title { margin-top: 8px; font-size: clamp(36px, 5.8vw, 68px); }
   .launch-countdown { margin-top: 9px; padding-block: 10px 8px; }
   .launch-countdown-grid { margin-top: 8px; }

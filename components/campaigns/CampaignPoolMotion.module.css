@@ -1,0 +1,25 @@
+.pool {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 16px 15px 13px;
+  border: 1px solid rgba(221, 174, 61, .42);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 75% 0%, rgba(255, 210, 82, .18), transparent 55%), linear-gradient(135deg, #171815, #29271f 60%, #171815);
+  color: #fff7df;
+  box-shadow: inset 0 1px rgba(255,255,255,.08), 0 10px 28px rgba(24,20,10,.12);
+}
+.labels, .footer { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.labels > span { color: #d8c797; font: 700 9px/1.2 var(--font-mono); letter-spacing: .15em; }
+.labels strong { font: 750 19px/1.2 var(--font-mono); color: #ffe092; text-shadow: 0 0 18px rgba(255,207,85,.22); }
+.labels small { color: #c8c0ad; font: 500 10px/1 var(--font-sans); }
+.track { position: relative; z-index: 1; overflow: hidden; height: 6px; border-radius: 99px; background: rgba(255,255,255,.12); }
+.track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#b88125,#ffe090,#bd8426); box-shadow: 0 0 12px rgba(255,203,83,.46); }
+.footer { color: #c8c0ad; font: 600 9px/1.3 var(--font-mono); letter-spacing: .04em; }
+.coins { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
+.coins span { position: absolute; top: -20px; display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid rgba(255,226,151,.48); border-radius: 50%; background: linear-gradient(145deg,rgba(255,225,142,.24),rgba(150,102,29,.16)); color: rgba(255,231,170,.68); font: 700 8px/1 var(--font-mono); animation-name: rain; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes rain { 0% { transform: translate3d(0,-12px,0) rotate(0); opacity: 0; } 12% { opacity: .72; } 88% { opacity: .5; } 100% { transform: translate3d(14px,115px,0) rotate(260deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .coins span { animation: none; opacity: .25; top: 18px; } }

@@ -44,6 +44,7 @@ export function manualPartnerSourceTermsHash(source: {
   sourcePlatforms: unknown;
   sourceResources: unknown;
   sourceBudgetState: string | null;
+  sourceTotalMinor: number | null;
   sourceRemainingMinor: number | null;
 }) {
   return createHash("sha256").update(JSON.stringify(stableValue(source))).digest("hex");
@@ -93,7 +94,7 @@ export function isPartnerCampaignPublishable(campaign: PartnerCampaignPolicyInpu
     campaign.creatorEligibility === "PK_ALLOWED" &&
     campaign.reviewStatus === "APPROVED" &&
     campaign.approvedTermsHash === partnerPublicTermsHash(campaign) &&
-    ["PUBLIC_URL", "CONTENT_REWARDS_DIRECT"].includes(campaign.submissionMode) &&
+    campaign.submissionMode === "PUBLIC_URL" &&
     Boolean(campaign.displayBrand?.trim()) &&
     Boolean(campaign.contentRecipientName?.trim()) &&
     Boolean(campaign.localTitle?.trim()) &&

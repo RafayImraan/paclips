@@ -6,7 +6,8 @@ const staticAsset = /\.(?:avif|css|gif|ico|jpe?g|js|map|mp4|png|svg|ttf|webm|web
 
 export const proxy = auth((request) => {
   const path = request.nextUrl.pathname;
-  if (path === "/api/health" || path.startsWith("/_next/") || staticAsset.test(path)) return NextResponse.next();
+  const launchLockAllowedApi = path === "/api/health" || path === "/api/webhooks/google-sheets/review";
+  if (launchLockAllowedApi || path.startsWith("/_next/") || staticAsset.test(path)) return NextResponse.next();
 
   if (isLaunchModeEnabled()) {
     if (path.startsWith("/api/") || request.method !== "GET" && request.method !== "HEAD") {

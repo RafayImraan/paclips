@@ -26,7 +26,7 @@ const reelImageSlots = Object.fromEntries(
 ) as Record<`reel-${SlotNumber}`, ImageSlotDefinition>;
 
 export const imageSlots: Record<ImageSlot, ImageSlotDefinition> = {
-  hero: { src: "/images/campaign-1.svg", label: "Campaign in motion", ratio: "4 / 3" },
+  hero: { src: "/images/paclips-creator-3d.svg", label: "PACLIPS creator campaign in motion", ratio: "16 / 9" },
   about: { src: "/images/campaign-2.svg", label: "Creators at work", ratio: "4 / 3" },
   ...campaignImageSlots,
   ...reelImageSlots,
@@ -38,7 +38,7 @@ export const imageSlots: Record<ImageSlot, ImageSlotDefinition> = {
 export const videoSlots = {
   "hero-reel": {
     src: "/videos/hero-reel-web.mp4",
-    poster: "/images/hero-poster.jpg",
+    poster: "/images/paclips-creator-3d.svg",
     label: "PACLIPS campaign reel",
     ratio: "16 / 9",
   },

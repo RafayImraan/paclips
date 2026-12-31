@@ -1,60 +1,42 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import styles from "./PartnerCampaignBoard.module.css";
 
 export type PartnerCampaignListing = {
   id: string;
-  displayBrand: string;
   localTitle: string;
   localBrief: string;
   creatorOfferLabel: string;
   creatorOfferText: string;
-  submissionMode: "PUBLIC_URL" | "CONTENT_REWARDS_DIRECT";
   platforms: string[];
+  poolTotal: string;
+  poolRemaining: string;
+  poolProgress: number;
 };
 
-export function PartnerCampaignBoard({ campaigns }: { campaigns: PartnerCampaignListing[] }) {
+export function PartnerCampaignCard({ campaign }: { campaign: PartnerCampaignListing }) {
+  const href = `/campaigns/${campaign.id}`;
   return (
-    <section className={styles.section} aria-labelledby="partner-campaigns-title">
-      <div className="ed-wrap">
-        <div className={styles.heading}>
-          <div>
-            <span className="ed-label">VERIFIED FOR PAKISTAN-BASED CREATORS</span>
-            <h2 id="partner-campaigns-title">Partner campaigns.</h2>
-          </div>
-          <p>Only reviewed briefs with a visible creator offer and current source status appear here.</p>
+    <article className="ed-campaign-card">
+      <Link href={href} className="ed-card-photo partner-card-visual" aria-label={`View ${campaign.localTitle}`}>
+        <span className="ed-photo-stamp is-clipping">CLIPPING</span>
+        <span className="partner-card-visual-mark" aria-hidden="true">P</span>
+        <span className="ed-photo-ribbon"><span>{campaign.poolTotal} POOL</span><span>OPEN BRIEF ↗</span></span>
+      </Link>
+      <div className="ed-card-content">
+        <div className="ed-card-eyebrow"><span className="ed-card-brand">PACLIPS</span><span>Pakistan creators</span></div>
+        <h3 className="ed-card-title"><Link href={href}>{campaign.localTitle}</Link></h3>
+        <p className="partner-card-brief">{campaign.localBrief}</p>
+        <div className="ed-card-ledger">
+          <div><small>Creator reward</small><strong>{campaign.creatorOfferLabel}</strong></div>
+          <div><small>Pool remaining</small><strong>{campaign.poolRemaining}</strong></div>
+          <div className="ed-card-fee"><small>Eligibility</small><strong>Pakistan</strong></div>
         </div>
-        {campaigns.length ? (
-          <div className={styles.grid}>
-            {campaigns.map((campaign) => (
-              <article className={styles.card} key={campaign.id}>
-                <div className={styles.cardTop}>
-                  <span>{campaign.displayBrand}</span>
-                  <span className={styles.tag}>PK CREATOR ELIGIBLE</span>
-                </div>
-                <h3>{campaign.localTitle}</h3>
-                <p className={styles.brief}>{campaign.localBrief}</p>
-                <div className={styles.offer}>
-                  <small>{campaign.submissionMode === "CONTENT_REWARDS_DIRECT" ? "Source-listed rate" : "Creator reward"}</small>
-                  <strong>{campaign.creatorOfferLabel}</strong>
-                </div>
-                <div className={styles.platforms}>
-                  {campaign.platforms.map((platform) => <span key={platform}>{platform}</span>)}
-                </div>
-                <small style={{ display: "block", marginTop: 10, color: "var(--ink-muted)" }}>{campaign.submissionMode === "CONTENT_REWARDS_DIRECT" ? "Join and submit on Content Rewards" : "Submit your post URL on PACLIPS"}</small>
-                <Link className={styles.link} href={`/partner-campaigns/${campaign.id}`}>
-                  Read full brief <ArrowUpRight size={15} aria-hidden="true" />
-                </Link>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className={styles.empty}>
-            <strong>No verified partner briefs are live right now.</strong>
-            <span>New or changed campaigns appear after their Pakistan eligibility and creator terms are reviewed.</span>
-          </div>
-        )}
+        <div className="ed-pool-hairline" role="progressbar" aria-label={`${campaign.poolProgress}% of campaign pool used`} aria-valuenow={campaign.poolProgress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.max(4, campaign.poolProgress)}%` }} /></div>
+        <div className="ed-card-foot">
+          <div className="ed-platform-inline" aria-label="Eligible platforms">{campaign.platforms.map((platform) => <span key={platform}>{platform}</span>)}</div>
+          <Link href={href} className="ed-text-link">Open brief <ArrowUpRight size={14} aria-hidden="true" /></Link>
+        </div>
       </div>
-    </section>
+    </article>
   );
 }
